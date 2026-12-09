@@ -30,10 +30,5 @@
     "**/*.mjs",
     "src/env.mjs"
   ],
-  "exclude": ["node_modules", "gcalservice"],
-  "ts-node": {
-    "compilerOptions": {
-      "module": "CommonJS"
-    }
-  }
+  "exclude": ["node_modules", "gcalservice"]
 }

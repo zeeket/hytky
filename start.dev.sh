@@ -1,5 +1,5 @@
 #!/bin/sh
-pnpm prisma generate && pnpm prisma db push && ts-node --compiler-options '{"module":"CommonJS"}' prisma/seed.ts || exit 1
+pnpm prisma generate && pnpm prisma db push && node prisma/seed.ts || exit 1
 
 # Serve HTTPS directly from `next dev` when local certificates are mounted at
 # /certs (see "Local HTTPS" in the README). Telegram's OIDC provider only
