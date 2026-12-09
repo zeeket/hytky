@@ -41,7 +41,7 @@
     "@eslint/js": "^9.35.0",
     "@estruyf/github-actions-reporter": "^1.11.0",
     "@next/env": "^15.5.3",
-    "@playwright/test": "^1.55.1",
+    "@playwright/test": "^1.65.2",
     "@quramy/jest-prisma": "^1.8.2",
     "@svgr/webpack": "^8.1.0",
     "@swc/core": "^1.15.0",
