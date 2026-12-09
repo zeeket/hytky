@@ -31,7 +31,7 @@ jobs:
         image: postgres:18-alpine
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_PASSWORD: test-postgres-password
           POSTGRES_DB: postgres
         options: >-
           --health-cmd pg_isready
@@ -53,15 +53,15 @@ jobs:
 
       - name: Create .env file
         run: |
-          echo "DATABASE_URL=postgres://postgres:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/postgres" >> .env
-          echo "NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}" >> .env
+          echo "DATABASE_URL=postgres://postgres:test-postgres-password@localhost:5432/postgres" >> .env
+          echo "NEXTAUTH_SECRET=test-nextauth-secret" >> .env
           echo "NEXTAUTH_URL=http://localhost:3000" >> .env
-          echo "NEXT_PUBLIC_TG_INFO_CHANNEL=${{ secrets.NEXT_PUBLIC_TG_INFO_CHANNEL }}" >> .env
-          echo "TG_OAUTH_CLIENT_ID=${{ secrets.TG_OAUTH_CLIENT_ID }}" >> .env
-          echo "TG_OAUTH_CLIENT_SECRET=${{ secrets.TG_OAUTH_CLIENT_SECRET }}" >> .env
-          echo "FORUM_ROOT_NAME=${{ secrets.FORUM_ROOT_NAME }}" >> .env
+          echo "NEXT_PUBLIC_TG_INFO_CHANNEL=https://t.me/test" >> .env
+          echo "TG_OAUTH_CLIENT_ID=test-client-id" >> .env
+          echo "TG_OAUTH_CLIENT_SECRET=test-client-secret" >> .env
+          echo "FORUM_ROOT_NAME=Hytky test forum" >> .env
           echo "HYTKYBOT_URL=http://localhost:3001" >> .env
-          echo "INTERNAL_API_SECRET=${{ secrets.INTERNAL_API_SECRET }}" >> .env
+          echo "INTERNAL_API_SECRET=test-internal-api-secret" >> .env
 
       - name: Run Prisma migrations
         run: pnpm exec prisma migrate deploy
@@ -89,7 +89,7 @@ jobs:
         image: postgres:18-alpine
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_PASSWORD: test-postgres-password
           POSTGRES_DB: postgres
         options: >-
           --health-cmd pg_isready
@@ -98,17 +98,6 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
-
-      hytkybot:
-        image: ghcr.io/zeeket/hytkybot/hytkybot:latest
-        env:
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_ACTIVE_GROUP_IDS: ${{ secrets.TG_ACTIVE_GROUP_IDS }}
-          TG_ADMIN_GROUP_IDS: ${{ secrets.TG_ADMIN_GROUP_IDS }}
-          TG_ANNOUNCEMENT_GROUP_IDS: ${{ secrets.TG_ANNOUNCEMENT_GROUP_IDS }}
-          PORT: 3000
-        ports:
-          - 3001:3000
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -119,6 +108,21 @@ jobs:
 
       - name: Install dependencies
         run: npm install -g pnpm@11 && pnpm install
+
+      - name: Start hytkybot test stub
+        run: |
+          node -e 'require("http").createServer((req, res) => {
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ role: "active" }));
+          }).listen(3001, "0.0.0.0")' > /tmp/hytkybot-test-stub.log 2>&1 &
+          for attempt in {1..10}; do
+            if curl --fail --silent http://localhost:3001/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/hytkybot-test-stub.log
+          exit 1
 
       - name: Cache Next.js build
         uses: actions/cache@v6.1.0
@@ -154,25 +158,17 @@ jobs:
 
       - name: Create .env file
         run: |
-          echo "DATABASE_URL=postgres://postgres:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/postgres" >> .env
-          echo "POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}" >> .env
-          echo "NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}" >> .env
+          echo "DATABASE_URL=postgres://postgres:test-postgres-password@localhost:5432/postgres" >> .env
+          echo "POSTGRES_PASSWORD=test-postgres-password" >> .env
+          echo "NEXTAUTH_SECRET=test-nextauth-secret" >> .env
           echo "NEXTAUTH_URL=http://localhost:3000" >> .env
-          echo "NEXT_PUBLIC_TG_INFO_CHANNEL=${{ secrets.NEXT_PUBLIC_TG_INFO_CHANNEL }}" >> .env
-          echo "TG_OAUTH_CLIENT_ID=${{ secrets.TG_OAUTH_CLIENT_ID }}" >> .env
-          echo "TG_OAUTH_CLIENT_SECRET=${{ secrets.TG_OAUTH_CLIENT_SECRET }}" >> .env
-          echo "FORUM_ROOT_NAME=${{ secrets.FORUM_ROOT_NAME }}" >> .env
+          echo "NEXT_PUBLIC_TG_INFO_CHANNEL=https://t.me/test" >> .env
+          echo "TG_OAUTH_CLIENT_ID=test-client-id" >> .env
+          echo "TG_OAUTH_CLIENT_SECRET=test-client-secret" >> .env
+          echo "FORUM_ROOT_NAME=Hytky test forum" >> .env
           echo "HYTKYBOT_URL=http://localhost:3001" >> .env
           echo "PLAYWRIGHT_BASE_URL=http://localhost:3000" >> .env
-          echo "INTERNAL_API_SECRET=${{ secrets.INTERNAL_API_SECRET }}" >> .env
-
-      - name: Create .hytkybot.env file
-        run: |
-          echo "TG_BOT_TOKEN=${{ secrets.TG_BOT_TOKEN }}" >> .hytkybot.env
-          echo "TG_ACTIVE_GROUP_IDS=${{ secrets.TG_ACTIVE_GROUP_IDS }}" >> .hytkybot.env
-          echo "TG_ADMIN_GROUP_IDS=${{ secrets.TG_ADMIN_GROUP_IDS }}" >> .hytkybot.env
-          echo "TG_ANNOUNCEMENT_GROUP_IDS=${{ secrets.TG_ANNOUNCEMENT_GROUP_IDS }}" >> .hytkybot.env
-          echo "PORT=3000" >> .hytkybot.env
+          echo "INTERNAL_API_SECRET=test-internal-api-secret" >> .env
 
       - name: Run Prisma migrations
         run: pnpm exec prisma migrate deploy
