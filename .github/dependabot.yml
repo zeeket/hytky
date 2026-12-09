@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: 'daily'
     groups:
+      playwright:
+        patterns:
+          - '@playwright/*'
+          - 'playwright'
       npm-dependencies:
         patterns:
           - '*'
