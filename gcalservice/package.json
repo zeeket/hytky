@@ -12,7 +12,7 @@
   "dependencies": {
     "express": "^5.3.0",
     "googleapis": "^191.0.0",
-    "google-auth-library": "^11.3.4",
+    "google-auth-library": "^11.4.0",
     "node-cron": "^4.6.0",
     "superjson": "^2.2.7",
     "zod": "^4.6.7"
