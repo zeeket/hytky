@@ -6,19 +6,25 @@ STATE_FILE="$STATE_DIR/alert-sent"
 THRESHOLD=80
 RESET_THRESHOLD=75
 CHAT_ID=${TELEGRAM_ALERT_CHAT_ID:?TELEGRAM_ALERT_CHAT_ID must be set}
-BOT_IP=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' hytkybot)
-BOT_URL="http://${BOT_IP}:3000/announce"
+COMPOSE_FILE=/opt/webapp/docker/docker-compose.prod.tls-registry.yml
 
 used=$(df -P / | awk 'NR == 2 {gsub("%", "", $5); print $5}')
 mkdir -p "$STATE_DIR"
 
 if [ "$used" -ge "$THRESHOLD" ]; then
   if [ ! -e "$STATE_FILE" ]; then
+    bot_container=$(docker compose --env-file /opt/webapp/.env -f "$COMPOSE_FILE" ps -q hytkybot)
+    if [ -z "$bot_container" ]; then
+      echo "hytkybot container is not running" >&2
+      exit 1
+    fi
+    bot_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$bot_container")
+    bot_url="http://${bot_ip}:3000/announce"
     message="⚠️ hytky production disk alert: root filesystem is ${used}% full (alert threshold ${THRESHOLD}%)."
     payload=$(printf '{"message":"%s","user":"%s"}' "$message" "$CHAT_ID")
     response=$(curl --fail --silent --show-error \
       --header 'Content-Type: application/json' \
-      --data "$payload" "$BOT_URL")
+      --data "$payload" "$bot_url")
     if ! printf '%s' "$response" | grep -q '"success":true'; then
       echo "hytkybot did not confirm delivery: $response" >&2
       exit 1
