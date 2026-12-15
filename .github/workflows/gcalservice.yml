@@ -64,9 +64,18 @@ jobs:
     runs-on: ubuntu-latest
     environment: Production
     steps:
+      - name: Checkout deployment helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Prepare deployment helper
+        id: helper
+        run: echo "script=$(base64 -w0 ops/deploy.py)" >> "$GITHUB_OUTPUT"
       - name: Pull and restart updated containers
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          DEPLOY_HELPER: ${{ steps.helper.outputs.script }}
         with:
+          envs: TELEGRAM_ALERT_CHAT_ID,DEPLOY_HELPER
           host: hytky.org
           username: dettmann
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
@@ -74,4 +83,5 @@ jobs:
             until curl -sf https://hytky.org/api/health; do sleep 10; done
             cd /opt/webapp/docker
             docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml pull gcalservice || exit 1
-            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml up -d --no-deps gcalservice
+            set -o pipefail
+            printf '%s' "${DEPLOY_HELPER:?}" | base64 -d | python3 - gcalservice

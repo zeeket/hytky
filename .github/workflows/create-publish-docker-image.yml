@@ -107,8 +107,7 @@ jobs:
               echo "Refusing deployment: $RELEASE_TAG does not match the published digest."
               exit 1
             fi
-            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml up -d --pull never --remove-orphans || exit 1
-            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml restart nginx
+            python3 /opt/webapp/ops/deploy.py || exit 1
             # Keep the two newest versioned hytky images for rollback, then reclaim
             # dangling image layers and old BuildKit cache. Named volumes are untouched.
             mapfile -t old_hytky_images < <(docker image ls ghcr.io/zeeket/hytky/hytky --format '{{.Tag}} {{.ID}}' \
