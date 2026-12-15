@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { signIn } from 'next-auth/react';
 
+import TelegramIcon from '../../../public/telegram.svg';
 import Layout from '~/components/Layout';
 
 /**
@@ -42,7 +43,7 @@ const SignInPage: NextPage = () => {
         </p>
       )}
       <button
-        className="rounded-full bg-white/10 px-10 py-3 font-semibold text-white no-underline transition hover:bg-white/20"
+        className="bg-telegram-blue my-2 box-border flex items-center space-x-2 rounded-md p-2 text-sm text-white"
         onClick={() => {
           // Sends the browser to Telegram's OpenID Connect authorization
           // endpoint; the ID token is exchanged and verified server-side.
@@ -51,7 +52,8 @@ const SignInPage: NextPage = () => {
           });
         }}
       >
-        Kirjaudu Telegramilla
+        <TelegramIcon aria-hidden="true" className="h-5 w-5" />
+        <span>Kirjaudu Telegramilla</span>
       </button>
       <Link
         href="/"
