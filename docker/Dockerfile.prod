@@ -1,6 +1,6 @@
 ##### DEPENDENCIES
 
-FROM --platform=linux/amd64 node:lts-alpine as deps
+FROM --platform=linux/amd64 node:lts-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e as deps
 RUN apk add --no-cache libc6-compat openssl openssl-dev
 WORKDIR /app
 
@@ -9,7 +9,7 @@ RUN npm install -g pnpm@11 && pnpm install --frozen-lockfile --ignore-scripts
 
 ##### BUILDER
 
-FROM --platform=linux/amd64 node:lts-alpine AS builder
+FROM --platform=linux/amd64 node:lts-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
 RUN apk add --no-cache libc6-compat openssl openssl-dev
 RUN npm install -g pnpm@11
 ARG DATABASE_URL
@@ -37,7 +37,7 @@ RUN --mount=type=secret,id=NEXT_PUBLIC_TG_INFO_CHANNEL \
 
 ##### RUNNER
 
-FROM --platform=linux/amd64 node:lts-alpine AS runner
+FROM --platform=linux/amd64 node:lts-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runner
 RUN apk add --no-cache libc6-compat openssl openssl-dev
 RUN npm install -g pnpm@11
 WORKDIR /app

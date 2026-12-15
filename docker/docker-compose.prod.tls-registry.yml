@@ -6,7 +6,7 @@ x-logging: &default-logging
 
 services:
   nginx:
-    image: jonasal/nginx-certbot:6.2.0-alpine
+    image: jonasal/nginx-certbot:6.2.0-alpine@sha256:ae2c64c2134e473df7a423b3f2df9d04a1dc5c79a395f0114cf8d6f84b9b894c
     container_name: nginx
     restart: unless-stopped
     logging: *default-logging
@@ -36,7 +36,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: 'postgres:18-alpine'
+    image: 'postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58'
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_DB=postgres

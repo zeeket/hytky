@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { writeFileSync, mkdirSync, existsSync } from 'fs';
+import { writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { createHash } from 'crypto';
 
@@ -47,7 +47,7 @@ export class CoverageHelper {
    * Stop collecting coverage and save to disk
    *
    * Coverage is saved in V8 format to .nyc_output/ directory.
-   * Source files are downloaded and saved locally so c8 can access them.
+   * Source files are saved locally so c8 can access them.
    * Use c8 to generate reports from the saved coverage data.
    */
   async stopCoverage(
@@ -89,10 +89,13 @@ export class CoverageHelper {
   }
 
   /**
-   * Download source file from URL and save it locally
+   * Save the source captured by Chromium, fetching it only when missing.
    * Returns the local file path
    */
-  private async downloadSource(page: Page, url: string): Promise<string> {
+  private async saveSource(
+    page: Page,
+    { url, source }: JSCoverageEntries[number]
+  ): Promise<string> {
     try {
       // Extract meaningful path from URL (e.g., "/_next/static/chunks/pages/index.js")
       const urlObj = new URL(url);
@@ -107,19 +110,20 @@ export class CoverageHelper {
       const filename = `${safeName}_${hash}.js`;
       const localPath = join(SOURCES_DIR, filename);
 
-      // Only download if not already exists
-      if (!existsSync(localPath)) {
-        if (!existsSync(SOURCES_DIR)) {
-          mkdirSync(SOURCES_DIR, { recursive: true });
-        }
-
-        // Fetch the source file (ignore HTTPS errors for self-signed certs in dev)
+      mkdirSync(SOURCES_DIR, { recursive: true });
+      let content = source;
+      if (content === undefined) {
         const response = await page.context().request.get(url, {
           ignoreHTTPSErrors: true,
         });
-        const content = await response.text();
+        content = await response.text();
+      }
 
-        writeFileSync(localPath, content);
+      // Parallel workers may collect the same script. Only the first creates it.
+      try {
+        writeFileSync(localPath, content, { flag: 'wx' });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       }
 
       return localPath;
@@ -137,21 +141,19 @@ export class CoverageHelper {
 
   /**
    * Save coverage to .nyc_output directory in V8 format
-   * Downloads source files and transforms URLs to local paths for c8
+   * Saves source files and transforms URLs to local paths for c8
    */
   private async saveCoverage(
     page: Page,
     coverage: JSCoverageEntries,
     testName: string
   ): Promise<void> {
-    if (!existsSync(COVERAGE_DIR)) {
-      mkdirSync(COVERAGE_DIR, { recursive: true });
-    }
+    mkdirSync(COVERAGE_DIR, { recursive: true });
 
     // Download all source files and transform URLs
     const transformedCoverage = await Promise.all(
       coverage.map(async (entry) => {
-        let localPath = await this.downloadSource(page, entry.url);
+        let localPath = await this.saveSource(page, entry);
         // Ensure path is filesystem-safe (remove any remaining invalid characters)
         // This handles cases where URLs slip through with colons or other invalid chars
         localPath = localPath.replace(/[:"<>|*?\r\n]/g, '_');

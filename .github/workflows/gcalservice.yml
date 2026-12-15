@@ -26,11 +26,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Log in to Container Registry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -38,7 +38,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v6.2.0
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -50,7 +50,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./gcalservice
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -65,7 +65,7 @@ jobs:
     environment: Production
     steps:
       - name: Pull and restart updated containers
-        uses: appleboy/ssh-action@v1.2.5
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: hytky.org
           username: dettmann
@@ -73,5 +73,5 @@ jobs:
           script: |
             until curl -sf https://hytky.org/api/health; do sleep 10; done
             cd /opt/webapp/docker
-            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml pull
-            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml up -d --remove-orphans
+            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml pull gcalservice || exit 1
+            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml up -d --no-deps gcalservice

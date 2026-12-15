@@ -1,6 +1,6 @@
 services:
   nginx:
-    image: nginx:mainline-alpine
+    image: nginx:mainline-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     container_name: nginx
     restart: unless-stopped
     ports:
@@ -40,7 +40,7 @@ services:
     restart: always
 
   postgres:
-    image: 'postgres:18-alpine'
+    image: 'postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58'
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_DB=postgres

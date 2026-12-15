@@ -14,6 +14,8 @@ env:
 jobs:
   build-and-push-image:
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     environment: Production
     permissions:
       contents: read
@@ -21,7 +23,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Get current branch and exit if not main
         run: |
@@ -35,7 +37,7 @@ jobs:
           fi
 
       - name: Log in to the Container registry
-        uses: docker/login-action@v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -43,12 +45,13 @@ jobs:
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta
-        uses: docker/metadata-action@v6.2.0
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v7.4.0
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -64,16 +67,17 @@ jobs:
     environment: Production
     steps:
       - name: Pull and restart updated containers
-        uses: appleboy/ssh-action@v1.2.5
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           DOMAIN: ${{ secrets.DOMAIN }}
           RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_DIGEST: ${{ needs.build-and-push-image.outputs.digest }}
           TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
         with:
           host: hytky.org
           username: dettmann
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
-          envs: DOMAIN,RELEASE_TAG,TELEGRAM_ALERT_CHAT_ID
+          envs: DOMAIN,RELEASE_TAG,RELEASE_DIGEST,TELEGRAM_ALERT_CHAT_ID
           script: |
             disk_used=$(df -P / | awk 'NR == 2 {gsub("%", "", $5); print $5}')
             if [ "$disk_used" -ge 80 ]; then
@@ -96,8 +100,14 @@ jobs:
             sudo systemctl restart systemd-journald
             cd /opt/webapp/docker
             export HYTKY_IMAGE_TAG="$RELEASE_TAG"
-            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml pull
-            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml up -d --remove-orphans
+            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml pull || exit 1
+            # Keep the local version tag for rollback and verify it before starting anything.
+            image=ghcr.io/zeeket/hytky/hytky
+            if ! docker image inspect "$image:$RELEASE_TAG" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fxq "$image@$RELEASE_DIGEST"; then
+              echo "Refusing deployment: $RELEASE_TAG does not match the published digest."
+              exit 1
+            fi
+            docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml up -d --pull never --remove-orphans || exit 1
             docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml restart nginx
             # Keep the two newest versioned hytky images for rollback, then reclaim
             # dangling image layers and old BuildKit cache. Named volumes are untouched.

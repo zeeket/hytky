@@ -30,6 +30,14 @@ updates:
     schedule:
       interval: 'daily'
 
+  # First-party images are managed by their release workflows.
+  - package-ecosystem: 'docker-compose'
+    directory: '/docker'
+    schedule:
+      interval: 'daily'
+    ignore:
+      - dependency-name: 'ghcr.io/zeeket/*'
+
   # Docker image used by gcalservice
   - package-ecosystem: 'docker'
     directory: '/gcalservice'
