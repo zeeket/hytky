@@ -59,13 +59,20 @@ class DeploymentTests(unittest.TestCase):
             "Networks": {"default": {"IPAddress": "172.20.0.2"}}}}}
         response = http.return_value.getresponse.return_value
         response.status = 200
-        response.read.return_value = b'{"success":true}'
+        response.read.return_value = b'{"results":[{"userId":123,"success":true}]}'
         deploy.announce("hello")
         snapshot.assert_called_once_with(["hytkybot"])
         http.assert_called_once_with("172.20.0.2", 3000, timeout=5)
         method, path, body, headers = http.return_value.request.call_args.args
         self.assertEqual((method, path), ("POST", "/announce"))
         self.assertEqual(json.loads(body), {"message": "hello", "user": "123"})
+
+        for body in (b'{"results":[{"userId":123,"success":false}]}',
+                     b'{"results":[{"userId":456,"success":true}]}',
+                     b'{"results":[]}'):
+            response.read.return_value = body
+            with self.assertRaises(RuntimeError):
+                deploy.announce("hello")
 
     @patch.dict(deploy.os.environ, {"TELEGRAM_ALERT_CHAT_ID": ""})
     def test_no_broadcast(self):

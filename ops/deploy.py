@@ -69,7 +69,9 @@ def announce(message):
     try:
         connection.request("POST", "/announce", payload, {"Content-Type": "application/json"})
         response = connection.getresponse()
-        if response.status != 200 or json.load(response).get("success") is not True:
+        results = json.load(response).get("results", []) if response.status == 200 else []
+        if (len(results) != 1 or str(results[0].get("userId")) != user
+                or results[0].get("success") is not True):
             raise RuntimeError("hytkybot did not confirm delivery")
     finally:
         connection.close()
