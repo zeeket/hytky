@@ -19,7 +19,7 @@ app.post('/sync', async (_req, res) => {
     res.json({ success: true });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
-    console.error('[API] Manual sync failed:', message);
+    console.error('[API] Manual sync failed');
     res.status(500).json({ success: false, error: message });
   }
 });
@@ -32,7 +32,6 @@ async function waitForMainApp(): Promise<boolean> {
   const delayMs = 2000;
 
   console.log('[STARTUP] Waiting for main app to be ready...');
-  console.log(`[STARTUP] Main app URL: ${env.MAIN_APP_URL}`);
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -52,9 +51,8 @@ async function waitForMainApp(): Promise<boolean> {
       console.log(
         `[STARTUP] Main app returned status ${response.status}, retrying...`
       );
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      console.log(`[STARTUP] Health check failed: ${message}`);
+    } catch {
+      console.log('[STARTUP] Health check failed');
     }
 
     if (attempt < maxAttempts) {
@@ -86,24 +84,15 @@ async function performInitialSync(): Promise<void> {
   try {
     await performSync();
     console.log('[STARTUP] Initial sync completed successfully');
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    console.error('[STARTUP] Initial sync failed:', message);
+  } catch {
+    console.error('[STARTUP] Initial sync failed');
   }
 }
 
 // Start server
 const port = parseInt(env.PORT, 10);
 app.listen(port, async () => {
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('gcalservice started');
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log(`Port: ${port}`);
-  console.log(`Sync interval: ${env.SYNC_INTERVAL_MINUTES} minutes`);
-  console.log(`Main app URL: ${env.MAIN_APP_URL}`);
-  console.log(`Calendar ID: ${env.GOOGLE_CALENDAR_ID}`);
-  console.log(`Environment: ${env.NODE_ENV}`);
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
   // Perform initial sync on startup with health check
   await performInitialSync();
@@ -111,16 +100,14 @@ app.listen(port, async () => {
 
 // Schedule periodic sync
 const cronExpression = `*/${env.SYNC_INTERVAL_MINUTES} * * * *`;
-console.log('[CRON] Scheduling periodic sync with expression:', cronExpression);
 
 const task = cron.schedule(cronExpression, () => {
   const timestamp = new Date().toISOString();
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log(`[CRON] Scheduled sync triggered at ${timestamp}`);
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  performSync().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    console.error('[CRON] Scheduled sync failed:', message);
+  performSync().catch(() => {
+    console.error('[CRON] Scheduled sync failed');
   });
 });
 

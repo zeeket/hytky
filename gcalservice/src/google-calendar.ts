@@ -22,7 +22,6 @@ export const syncEvents = async (syncToken?: string): Promise<SyncResult> => {
 
   try {
     console.log('[GOOGLE] Requesting events from Google Calendar API');
-    console.log('[GOOGLE] Calendar ID:', env.GOOGLE_CALENDAR_ID);
     console.log(
       '[GOOGLE] Sync token:',
       syncToken ? 'using existing' : 'none (full sync)'
@@ -62,10 +61,7 @@ export const syncEvents = async (syncToken?: string): Promise<SyncResult> => {
         timeMin: syncToken ? undefined : new Date().toISOString(),
       };
 
-      console.log(
-        `[GOOGLE] Request params (page ${pageNumber}):`,
-        JSON.stringify(requestParams, null, 2)
-      );
+      console.log(`[GOOGLE] Fetching page ${pageNumber}`);
 
       const response = (await calendar.events.list(
         requestParams
@@ -106,25 +102,13 @@ export const syncEvents = async (syncToken?: string): Promise<SyncResult> => {
     };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
-    console.error('[GOOGLE] ❌ API error:', message);
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? error.code
+        : undefined;
+    console.error('[GOOGLE] API error', typeof code === 'number' ? code : '');
 
-    // Log additional error details
-    if (typeof error === 'object' && error !== null) {
-      if ('code' in error) {
-        console.error('[GOOGLE] Error code:', error.code);
-      }
-      if ('errors' in error) {
-        console.error('[GOOGLE] Error details:', JSON.stringify(error.errors));
-      }
-    }
-
-    // Handle sync token expiration (410 error)
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 410
-    ) {
+    if (code === 410) {
       console.warn(
         '[GOOGLE] Sync token expired (410), performing full sync...'
       );

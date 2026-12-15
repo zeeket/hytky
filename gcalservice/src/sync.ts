@@ -13,8 +13,6 @@ export const performSync = async (): Promise<void> => {
     // 1. Fetch current sync state from main app
     console.log('[SYNC] Step 1: Fetching sync state from main app');
     const syncStateUrl = `${env.MAIN_APP_URL}/api/trpc/events.getSyncState`;
-    console.log('[SYNC] URL:', syncStateUrl);
-    console.log('[SYNC] Auth header present:', !!env.INTERNAL_API_SECRET);
 
     const syncStateResponse = await fetch(syncStateUrl, {
       method: 'GET',
@@ -27,8 +25,6 @@ export const performSync = async (): Promise<void> => {
     console.log('[SYNC] Sync state response ok:', syncStateResponse.ok);
 
     if (!syncStateResponse.ok) {
-      const errorText = await syncStateResponse.text();
-      console.error('[SYNC] Failed to fetch sync state:', errorText);
       throw new Error(
         `Failed to fetch sync state: ${syncStateResponse.statusText}`
       );
@@ -65,10 +61,6 @@ export const performSync = async (): Promise<void> => {
     }
 
     const currentSyncToken = syncStateData?.syncToken ?? undefined;
-    console.log(
-      '[SYNC] Current sync token:',
-      currentSyncToken || 'none (full sync)'
-    );
 
     // 2. Fetch events from Google Calendar
     console.log('[SYNC] Step 2: Fetching events from Google Calendar');
@@ -80,14 +72,10 @@ export const performSync = async (): Promise<void> => {
     const { events, nextSyncToken, error } = await syncEvents(currentSyncToken);
 
     if (error) {
-      console.error(
-        '[SYNC] ❌ Error fetching events from Google Calendar:',
-        error
-      );
+      console.error('[SYNC] Error fetching events from Google Calendar');
 
       // Post error to main app
       const errorUrl = `${env.MAIN_APP_URL}/api/trpc/events.recordSyncError?batch=1`;
-      console.log('[SYNC] Recording error to:', errorUrl);
 
       const errorResponse = await fetch(errorUrl, {
         method: 'POST',
@@ -103,11 +91,6 @@ export const performSync = async (): Promise<void> => {
       });
 
       console.log('[SYNC] Error recording status:', errorResponse.status);
-
-      if (!errorResponse.ok) {
-        const errorText = await errorResponse.text();
-        console.error('[SYNC] Failed to record error:', errorText);
-      }
 
       return;
     }
@@ -157,17 +140,6 @@ export const performSync = async (): Promise<void> => {
 
     console.log('[SYNC] ✓ Transformed', syncPayload.length, 'events');
 
-    // Log event summaries for debugging
-    if (syncPayload.length > 0) {
-      console.log('[SYNC] Event summary:');
-      syncPayload.slice(0, 3).forEach((e, i) => {
-        console.log(`[SYNC]   ${i + 1}. ${e.title} (${e.startTime})`);
-      });
-      if (syncPayload.length > 3) {
-        console.log(`[SYNC]   ... and ${syncPayload.length - 3} more`);
-      }
-    }
-
     console.log('[SYNC] Step 4: Sending events to main app');
 
     const syncInput = {
@@ -175,7 +147,6 @@ export const performSync = async (): Promise<void> => {
       syncToken: nextSyncToken,
     };
     const syncUrl = `${env.MAIN_APP_URL}/api/trpc/events.syncFromCalendar?batch=1`;
-    console.log('[SYNC] URL:', syncUrl);
     console.log(
       '[SYNC] Payload size:',
       JSON.stringify(syncInput).length,
@@ -199,13 +170,10 @@ export const performSync = async (): Promise<void> => {
     console.log('[SYNC] Sync response ok:', syncResponse.ok);
 
     if (!syncResponse.ok) {
-      const errorText = await syncResponse.text();
-      console.error('[SYNC] ❌ Sync request failed:', errorText);
       throw new Error(`Sync failed: ${syncResponse.statusText}`);
     }
 
-    const responseData = await syncResponse.json();
-    console.log('[SYNC] ✓ Sync response:', JSON.stringify(responseData));
+    await syncResponse.json();
 
     const elapsed = Date.now() - startTime;
     console.log('[SYNC] ✅ Successfully synced', syncPayload.length, 'events');
@@ -213,15 +181,8 @@ export const performSync = async (): Promise<void> => {
     console.log('[SYNC] ═══════════════════════════════════════════');
   } catch (error: unknown) {
     const elapsed = Date.now() - startTime;
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    const stack = error instanceof Error ? error.stack : '';
-
     console.error('[SYNC] ═══════════════════════════════════════════');
     console.error('[SYNC] ❌ SYNC FAILED');
-    console.error('[SYNC] Error:', message);
-    if (stack) {
-      console.error('[SYNC] Stack trace:', stack);
-    }
     console.error('[SYNC] Total time before failure:', elapsed, 'ms');
     console.error('[SYNC] ═══════════════════════════════════════════');
 
