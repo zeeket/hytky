@@ -170,9 +170,9 @@ const CreateCategoryModal = ({
                             e.preventDefault();
                             handleCreateCategory(categoryName, parentCategory);
                           }}
-                          disabled={mutation.isLoading}
+                          disabled={mutation.isPending}
                         >
-                          {mutation.isLoading ? 'Luodaan...' : 'Luo'}
+                          {mutation.isPending ? 'Luodaan...' : 'Luo'}
                         </button>
                         <button
                           className="mt-2 w-full flex-1 rounded-md border p-2.5 text-gray-800 ring-indigo-600 ring-offset-2 outline-none focus:ring-2"

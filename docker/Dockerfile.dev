@@ -14,11 +14,12 @@ ENV PORT=80
 ENV NEXT_TELEMETRY_DISABLED=1
 
 ##### FILES
-COPY ../prisma ./
+COPY prisma ./prisma
+COPY prisma.config.ts ./
 COPY ../package.json ./
 COPY ../pnpm-lock.yaml ./
-COPY ../pnpm-workspace.yaml ./
-RUN pnpm install
+COPY pnpm-workspace.yaml .pnpmfile.cjs ./
+RUN pnpm install --frozen-lockfile
 
 EXPOSE 80
 

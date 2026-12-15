@@ -56,7 +56,7 @@ describe('CreateThreadModal', () => {
             // This simulates the mutation failing without a specific error message
             options?.onError?.({ message: undefined });
           }),
-          isLoading: false,
+          isPending: false,
         };
       }
     );

@@ -1,5 +1,6 @@
 /** @type {import('jest').Config} */
 export default {
+  watchman: false,
   // Use SWC transformer for TypeScript and JavaScript
   transform: {
     '^.+\\.(t|j)sx?$': [
@@ -71,7 +72,7 @@ export default {
 
   // Don't transform node_modules except specific ESM packages
   transformIgnorePatterns: [
-    'node_modules/(?!(superjson|jose|openid-client|oauth4webapi|@panva|date-fns|date-fns-tz)/)',
+    'node_modules/(?!([.]pnpm|superjson|copy-anything|is-what|jose|openid-client|oauth4webapi|@panva|date-fns|date-fns-tz)/)',
   ],
 
   // Increase timeout for database operations

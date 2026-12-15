@@ -1,3 +1,4 @@
+import { fixupPluginRules } from '@eslint/compat';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import eslint from '@eslint/js';
@@ -89,9 +90,9 @@ export default tseslint.config(
   {
     files: ['**/*.jsx', '**/*.tsx'],
     plugins: {
-      react,
+      react: fixupPluginRules(react),
       'react-hooks': reactHooks,
-      'jsx-a11y': jsxA11y,
+      'jsx-a11y': fixupPluginRules(jsxA11y),
     },
     settings: {
       react: {

@@ -8,7 +8,7 @@ pnpm prisma generate && pnpm prisma db push && node prisma/seed.ts || exit 1
 # so the default `make dev` flow keeps working unchanged.
 if [ -f /certs/local.hytky.org.pem ] && [ -f /certs/local.hytky.org-key.pem ]; then
   echo "[dev] certificates found, serving https://local.hytky.org"
-  exec pnpm exec next dev --port 443 \
+  exec pnpm exec next dev --webpack --port 443 \
     --experimental-https \
     --experimental-https-key /certs/local.hytky.org-key.pem \
     --experimental-https-cert /certs/local.hytky.org.pem

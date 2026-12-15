@@ -4,21 +4,8 @@ FROM --platform=linux/amd64 node:lts-alpine as deps
 RUN apk add --no-cache libc6-compat openssl openssl-dev
 WORKDIR /app
 
-# Install Prisma Client
-
-COPY ./prisma ./
-
-# Install dependencies if lockfile exists
-
-COPY package.json pnpm-lock.yaml ./
-
-RUN \
- if [ -f pnpm-lock.yaml ]; \
- then \
-  npm install -g pnpm@11 && pnpm add --ignore-scripts prisma@6.16.1 && pnpm i --ignore-scripts; \
- else \
-  echo "Lockfile not found." && exit 1; \
- fi
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+RUN npm install -g pnpm@11 && pnpm install --frozen-lockfile --ignore-scripts
 
 ##### BUILDER
 

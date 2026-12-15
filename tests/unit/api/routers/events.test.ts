@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { appRouter } from '~/server/api/root';
 import type { NextApiRequest } from 'next';
 
@@ -127,6 +128,7 @@ describe('eventsRouter', () => {
     });
 
     it('should sync events with valid secret', async () => {
+      const calendarId = randomUUID();
       const caller = createInternalServiceCaller(
         `Bearer ${INTERNAL_API_SECRET}`
       );
@@ -134,7 +136,7 @@ describe('eventsRouter', () => {
       const result = await caller.events.syncFromCalendar({
         events: [
           {
-            calendarId: 'event-1',
+            calendarId,
             title: 'Test Event',
             description: 'Test description',
             location: 'Test location',
@@ -153,7 +155,7 @@ describe('eventsRouter', () => {
 
       // Verify event was created
       const event = await prisma.event.findUnique({
-        where: { calendarId: 'event-1' },
+        where: { calendarId },
       });
 
       expect(event).toBeDefined();
@@ -185,6 +187,7 @@ describe('eventsRouter', () => {
     });
 
     it('should mark cancelled events as deleted', async () => {
+      const calendarId = randomUUID();
       const caller = createInternalServiceCaller(
         `Bearer ${INTERNAL_API_SECRET}`
       );
@@ -192,7 +195,7 @@ describe('eventsRouter', () => {
       await caller.events.syncFromCalendar({
         events: [
           {
-            calendarId: 'cancelled-event',
+            calendarId,
             title: 'Cancelled Event',
             startTime: new Date('2026-02-01T10:00:00Z').toISOString(),
             endTime: new Date('2026-02-01T11:00:00Z').toISOString(),
@@ -205,7 +208,7 @@ describe('eventsRouter', () => {
       });
 
       const event = await prisma.event.findUnique({
-        where: { calendarId: 'cancelled-event' },
+        where: { calendarId },
       });
 
       expect(event).toBeDefined();
@@ -214,10 +217,11 @@ describe('eventsRouter', () => {
     });
 
     it('should upsert events', async () => {
+      const calendarId = randomUUID();
       // First create an event
       await prisma.event.create({
         data: {
-          calendarId: 'event-to-update',
+          calendarId,
           title: 'Original Title',
           startTime: new Date('2026-02-01T10:00:00Z'),
           endTime: new Date('2026-02-01T11:00:00Z'),
@@ -235,7 +239,7 @@ describe('eventsRouter', () => {
       await caller.events.syncFromCalendar({
         events: [
           {
-            calendarId: 'event-to-update',
+            calendarId,
             title: 'Updated Title',
             description: 'Now with description',
             location: 'New location',
@@ -250,7 +254,7 @@ describe('eventsRouter', () => {
       });
 
       const event = await prisma.event.findUnique({
-        where: { calendarId: 'event-to-update' },
+        where: { calendarId },
       });
 
       expect(event).toBeDefined();

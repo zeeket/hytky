@@ -2,7 +2,7 @@ import { type Thread } from '@prisma/client';
 import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useState } from 'react';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '~/server/db';
 import { format } from 'date-fns';
 import { api } from '~/utils/api';
 import CreateCategoryModal from '../../components/CreateCategoryModal';
@@ -181,8 +181,8 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
                             categories={allCategoriesWithChildren}
                             onDelete={handleDeleteThread}
                             onMove={handleMoveThread}
-                            isDeleting={deleteThreadMutation.isLoading}
-                            isMoving={moveThreadMutation.isLoading}
+                            isDeleting={deleteThreadMutation.isPending}
+                            isMoving={moveThreadMutation.isPending}
                           />
                         )}
                       </div>
@@ -271,11 +271,8 @@ const categoryPathExists = async (
   categories: CategoryWithChildren[];
   threadWithPosts: ThreadWithPostsAndAuthors | null;
 } | null> => {
-  const prisma = new PrismaClient();
-
   const rootCategory = await getRootCategory();
   if (!rootCategory) {
-    await prisma.$disconnect();
     return null;
   }
   const categories: CategoryWithChildren[] = [rootCategory];
@@ -326,24 +323,20 @@ const categoryPathExists = async (
 
         if (threadWithPosts) {
           // Found as a thread
-          await prisma.$disconnect();
           return { categories: categories, threadWithPosts: threadWithPosts };
         }
       }
 
       // Path segment not found as category or thread
-      await prisma.$disconnect();
       return null;
     }
   }
 
   // All segments were categories, no thread
-  await prisma.$disconnect();
   return { categories: categories, threadWithPosts: null };
 };
 
 const getRootCategory = async (): Promise<CategoryWithChildren | null> => {
-  const prisma = new PrismaClient();
   const rootCategory = await prisma.category.findFirst({
     where: {
       parentCategoryId: null,
@@ -352,7 +345,6 @@ const getRootCategory = async (): Promise<CategoryWithChildren | null> => {
       childCategories: true,
     },
   });
-  await prisma.$disconnect();
   return rootCategory;
 };
 
