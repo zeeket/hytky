@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   prettier-check:
+    if: github.event.action != 'synchronize' || github.actor != 'hytky-coverage-bot[bot]'
     runs-on: ubuntu-latest
 
     steps:

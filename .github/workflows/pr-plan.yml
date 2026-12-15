@@ -3,6 +3,8 @@ on:
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - '.github/badges/**'
 
 permissions:
   contents: read
@@ -10,6 +12,7 @@ permissions:
 
 jobs:
   tofu-plan:
+    if: github.event.action != 'synchronize' || github.actor != 'hytky-coverage-bot[bot]'
     name: Tofu Plan
     runs-on: ubuntu-latest
     environment: Production

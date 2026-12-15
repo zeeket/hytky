@@ -18,8 +18,10 @@ on:
       - '**.md'
       - '.github/**'
 
+# PR path filters see the entire diff, including code changed before the badge update.
 jobs:
   unit-tests:
+    if: github.event.action != 'synchronize' || github.actor != 'hytky-coverage-bot[bot]'
     name: Unit Tests (Jest)
     timeout-minutes: 10
     runs-on: ubuntu-latest
@@ -78,6 +80,7 @@ jobs:
           retention-days: 30
 
   e2e-tests:
+    if: github.event.action != 'synchronize' || github.actor != 'hytky-coverage-bot[bot]'
     name: E2E Tests (Playwright)
     timeout-minutes: 60
     runs-on: ubuntu-latest
@@ -255,5 +258,5 @@ jobs:
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add .github/badges/
-          git diff --staged --quiet || git commit -m "chore: update coverage badges [skip ci]"
+          git diff --staged --quiet || git commit -m "chore: update coverage badges"
           git push

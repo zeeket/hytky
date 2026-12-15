@@ -18,6 +18,7 @@ env:
 
 jobs:
   build-and-push:
+    if: github.event.action != 'synchronize' || github.actor != 'hytky-coverage-bot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
