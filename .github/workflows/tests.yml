@@ -18,6 +18,10 @@ on:
       - '**.md'
       - '.github/**'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit-tests:
     name: Unit Tests (Jest)
@@ -249,9 +253,32 @@ jobs:
         run: node tests/scripts/generate-coverage-badges.cjs
 
       - name: Commit badges
+        shell: bash
         run: |
+          # Ignored paths can advance main without starting a replacement run.
+          skip_if_stale() {
+            local tip
+            tip=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+            if [[ "$tip" != "$GITHUB_SHA" ]]; then
+              echo "Main has advanced. Skipping stale badge update."
+              exit 0
+            fi
+          }
+
+          git add .github/badges/
+          if git diff --staged --quiet; then
+            exit 0
+          fi
+          skip_if_stale
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add .github/badges/
-          git diff --staged --quiet || git commit -m "chore: update coverage badges"
-          git push
+          git commit -m "chore: update coverage badges"
+
+          # Main can move between the check and push. Keep other failures visible.
+          if ! result=$(git push --porcelain origin HEAD:refs/heads/main); then
+            echo "$result"
+            if [[ "$result" == *"[rejected]"* ]]; then
+              skip_if_stale
+            fi
+            exit 1
+          fi
