@@ -1,6 +1,40 @@
 import { type RouterOutputs } from '~/utils/api';
 import { formatEventTimeRange, formatTimeUntilEnd } from '~/utils/dateFormat';
 
+const renderLinkedText = (text: string) => {
+  const parts = text.split(/(https?:\/\/[^\s<]+)/gi);
+
+  return parts.map((part, index) => {
+    if (!/^https?:\/\//i.test(part)) return part;
+
+    const trailingPunctuation = part.match(/[.,!?;:)\]]+$/)?.[0] ?? '';
+    const href = trailingPunctuation
+      ? part.slice(0, -trailingPunctuation.length)
+      : part;
+
+    try {
+      const url = new URL(href);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return part;
+
+      return (
+        <span key={index}>
+          <a
+            className="text-blue-300 underline hover:text-blue-200"
+            href={url.toString()}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {href}
+          </a>
+          {trailingPunctuation}
+        </span>
+      );
+    } catch {
+      return part;
+    }
+  });
+};
+
 type Event = RouterOutputs['events']['getUpcoming'][number];
 
 export type EventCardProps = {
@@ -77,7 +111,9 @@ export const EventCard = ({
         </a>
       )}
       {event.description && (
-        <p className="mb-2 text-gray-300">{event.description}</p>
+        <p className="mb-2 whitespace-pre-wrap text-gray-300">
+          {renderLinkedText(event.description)}
+        </p>
       )}
       {event.location && (
         <div className="flex items-center text-sm text-gray-400">
