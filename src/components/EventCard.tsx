@@ -35,6 +35,19 @@ export const EventCard = ({
     ? formatTimeUntilEnd(event.endTime.toISOString(), locale)
     : null;
 
+  const sourceUrl = (() => {
+    if (!event.sourceUrl) return null;
+
+    try {
+      const url = new URL(event.sourceUrl);
+      return url.protocol === 'https:' || url.protocol === 'http:'
+        ? url.toString()
+        : null;
+    } catch {
+      return null;
+    }
+  })();
+
   return (
     <li className="mb-4 rounded border border-gray-700 bg-gradient-to-r from-[#15162c] to-[#1a1b2e] p-4">
       <div className="mb-2 text-sm text-gray-400">{dateTimeStr}</div>
@@ -53,6 +66,16 @@ export const EventCard = ({
       <h3 className="text-oldschool-orange mb-2 text-xl font-semibold">
         {event.title}
       </h3>
+      {sourceUrl && (
+        <a
+          className="mb-2 inline-block text-blue-300 underline hover:text-blue-200"
+          href={sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {sourceUrl}
+        </a>
+      )}
       {event.description && (
         <p className="mb-2 text-gray-300">{event.description}</p>
       )}

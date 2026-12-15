@@ -95,6 +95,7 @@ model Event {
   calendarId  String    @unique
   title       String    @db.VarChar(500)
   description String?   @db.Text
+  sourceUrl   String?   @db.Text
   location    String?   @db.VarChar(500)
   startTime   DateTime
   endTime     DateTime

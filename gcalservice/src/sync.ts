@@ -145,6 +145,7 @@ export const performSync = async (): Promise<void> => {
         calendarId: e.id,
         title: e.summary || 'Untitled Event',
         description: e.description,
+        sourceUrl: e.source?.url,
         location: e.location,
         startTime,
         endTime,

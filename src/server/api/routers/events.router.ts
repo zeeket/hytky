@@ -5,6 +5,7 @@ const syncEventSchema = z.object({
   calendarId: z.string(),
   title: z.string(),
   description: z.string().optional(),
+  sourceUrl: z.string().url().optional(),
   location: z.string().optional(),
   startTime: z.string().datetime(),
   endTime: z.string().datetime(),
@@ -71,6 +72,7 @@ export const eventsRouter = createTRPCRouter({
           update: {
             title: event.title,
             description: event.description,
+            sourceUrl: event.sourceUrl,
             location: event.location,
             startTime: new Date(event.startTime),
             endTime: new Date(event.endTime),
@@ -83,6 +85,7 @@ export const eventsRouter = createTRPCRouter({
             calendarId: event.calendarId,
             title: event.title,
             description: event.description,
+            sourceUrl: event.sourceUrl,
             location: event.location,
             startTime: new Date(event.startTime),
             endTime: new Date(event.endTime),
