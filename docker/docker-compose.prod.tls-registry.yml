@@ -1,8 +1,15 @@
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: '20m'
+    max-file: '3'
+
 services:
   nginx:
     image: jonasal/nginx-certbot:6.2.0-alpine
     container_name: nginx
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - '80:80'
       - '443:443'
@@ -15,8 +22,9 @@ services:
       - hytky
 
   hytky:
-    image: 'ghcr.io/zeeket/hytky/hytky:latest'
+    image: 'ghcr.io/zeeket/hytky/hytky:${HYTKY_IMAGE_TAG:-latest}'
     container_name: hytky
+    logging: *default-logging
     env_file:
       - ../.env
     working_dir: /app
@@ -34,6 +42,7 @@ services:
       - POSTGRES_DB=postgres
     env_file:
       - ../.env
+    logging: *default-logging
     volumes:
       - ./hytky-postgres-data:/var/lib/postgresql:rw
     healthcheck:
@@ -50,6 +59,7 @@ services:
       dockerfile: docker/Dockerfile.dbsync
     env_file:
       - ../.env
+    logging: *default-logging
     depends_on:
       - postgres
     restart: no
@@ -57,6 +67,7 @@ services:
   hytkybot:
     platform: 'linux/amd64'
     image: 'ghcr.io/zeeket/hytkybot/hytkybot:latest'
+    logging: *default-logging
     env_file:
       - ../.hytkybot.env
     restart: always
@@ -64,6 +75,7 @@ services:
   gcalservice:
     platform: 'linux/amd64'
     image: 'ghcr.io/zeeket/gcalservice:main'
+    logging: *default-logging
     env_file:
       - ../.gcalservice.env
     depends_on:

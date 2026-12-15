@@ -68,3 +68,41 @@
         name: docker
         state: started
         enabled: true
+
+    - name: Configure bounded Docker container logs
+      copy:
+        dest: /etc/docker/daemon.json
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          {
+            "log-driver": "local",
+            "log-opts": {
+              "max-size": "20m",
+              "max-file": "3"
+            }
+          }
+      notify: Restart docker
+
+    - name: Bound system journal disk usage
+      copy:
+        dest: /etc/systemd/journald.conf.d/limits.conf
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          [Journal]
+          SystemMaxUse=300M
+          RuntimeMaxUse=100M
+      notify: Restart journald
+
+  handlers:
+    - name: Restart docker
+      service:
+        name: docker
+        state: restarted
+    - name: Restart journald
+      service:
+        name: systemd-journald
+        state: restarted

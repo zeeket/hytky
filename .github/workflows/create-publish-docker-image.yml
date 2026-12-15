@@ -67,17 +67,48 @@ jobs:
         uses: appleboy/ssh-action@v1.2.5
         env:
           DOMAIN: ${{ secrets.DOMAIN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
         with:
           host: hytky.org
           username: dettmann
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
-          envs: DOMAIN
+          envs: DOMAIN,RELEASE_TAG,TELEGRAM_ALERT_CHAT_ID
           script: |
+            disk_used=$(df -P / | awk 'NR == 2 {gsub("%", "", $5); print $5}')
+            if [ "$disk_used" -ge 80 ]; then
+              echo "Refusing deployment: root filesystem is ${disk_used}% full (80% limit)."
+              exit 1
+            fi
             until curl -sf https://hytky.org/api/health; do sleep 10; done
             sudo git -C /opt/webapp checkout docker/nginx-conf/user_conf.d/tls.conf
             sudo git -C /opt/webapp pull
             sudo sed -i "s/sub.yourdomain.org/$DOMAIN www.$DOMAIN/g" /opt/webapp/docker/nginx-conf/user_conf.d/tls.conf
+            sudo install -D -m 0755 /opt/webapp/ops/hytky-disk-monitor /usr/local/sbin/hytky-disk-monitor
+            sudo install -D -m 0644 /opt/webapp/ops/hytky-disk-monitor.service /etc/systemd/system/hytky-disk-monitor.service
+            sudo install -D -m 0644 /opt/webapp/ops/hytky-disk-monitor.timer /etc/systemd/system/hytky-disk-monitor.timer
+            printf 'TELEGRAM_ALERT_CHAT_ID=%s\n' "$TELEGRAM_ALERT_CHAT_ID" | sudo tee /etc/default/hytky-disk-monitor >/dev/null
+            sudo chmod 0600 /etc/default/hytky-disk-monitor
+            sudo systemctl daemon-reload
+            sudo systemctl enable --now hytky-disk-monitor.timer
+            sudo install -d -m 0755 /etc/systemd/journald.conf.d
+            printf '[Journal]\nSystemMaxUse=300M\nRuntimeMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/limits.conf >/dev/null
+            sudo systemctl restart systemd-journald
             cd /opt/webapp/docker
+            export HYTKY_IMAGE_TAG="$RELEASE_TAG"
             docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml pull
             docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml up -d --remove-orphans
             docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml restart nginx
+            # Keep the two newest versioned hytky images for rollback, then reclaim
+            # dangling image layers and old BuildKit cache. Named volumes are untouched.
+            mapfile -t old_hytky_images < <(docker image ls ghcr.io/zeeket/hytky/hytky --format '{{.Tag}} {{.ID}}' \
+              | awk '$1 ~ /^v?[0-9]+\\.[0-9]+\\.[0-9]+$/ {print}' \
+              | sort -Vr -k1,1 \
+              | awk '!seen[$2]++ {count++; if (count > 2) print $2}' \
+              | sort -u)
+            if [ "${#old_hytky_images[@]}" -gt 0 ]; then
+              docker image rm "${old_hytky_images[@]}" || true
+            fi
+            docker image prune -f
+            docker builder prune -af --keep-storage 2GB
+            sudo journalctl --vacuum-size=300M

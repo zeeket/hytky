@@ -1,0 +1,8 @@
+[Unit]
+Description=Check production disk usage and alert through hytkybot
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/hytky-disk-monitor
+ExecStart=/usr/local/sbin/hytky-disk-monitor
