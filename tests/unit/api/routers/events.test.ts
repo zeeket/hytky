@@ -1,4 +1,5 @@
 import { appRouter } from '~/server/api/root';
+import type { NextApiRequest } from 'next';
 
 /**
  * Events Router Unit Tests
@@ -22,7 +23,7 @@ describe('eventsRouter', () => {
         headers: {
           authorization: authHeader,
         },
-      } as { headers: { authorization?: string } },
+      } as unknown as NextApiRequest,
     };
     return appRouter.createCaller(ctx);
   };

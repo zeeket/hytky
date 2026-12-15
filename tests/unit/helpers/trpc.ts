@@ -39,16 +39,24 @@ export const createTestCaller = (session: Session | null = null) => {
  * @example
  * const session = createMockSession({ user: { id: 'custom-id' } });
  */
-export const createMockSession = (overrides?: Partial<Session>): Session => {
+type MockSessionOverrides = Omit<Partial<Session>, 'user'> & {
+  user?: Partial<NonNullable<Session['user']>>;
+};
+
+export const createMockSession = (
+  overrides?: MockSessionOverrides
+): Session => {
+  const defaultUser = {
+    id: 'test-user-id',
+    name: 'Test User',
+    email: 'test@example.com',
+    image: '',
+    role: 'active',
+  } satisfies NonNullable<Session['user']>;
+
   return {
-    user: {
-      id: 'test-user-id',
-      name: 'Test User',
-      email: 'test@example.com',
-      image: '',
-      role: 'active',
-    },
     expires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     ...overrides,
+    user: { ...defaultUser, ...overrides?.user },
   };
 };

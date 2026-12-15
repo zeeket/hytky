@@ -30,10 +30,5 @@
     "**/*.mjs",
     "src/env.mjs"
   ],
-  "exclude": [
-    "node_modules",
-    "gcalservice",
-    "tests",
-    "prisma/archive-import.mjs"
-  ]
+  "exclude": ["node_modules", "gcalservice", "prisma/archive-import.mjs"]
 }

@@ -1,4 +1,5 @@
 import { authOptions } from '~/server/auth';
+import type { Session } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 
 /**
@@ -34,6 +35,8 @@ describe('User ID type consistency', () => {
       const mockUser = {
         id: dbUser.id, // This should be a string, not a number
         name: dbUser.name || '',
+        email: dbUser.email,
+        emailVerified: null,
         image: '',
         role: 'active' as const,
       };
@@ -48,7 +51,7 @@ describe('User ID type consistency', () => {
         token: {} as JWT,
         user: mockUser,
         account: null,
-        profile: null,
+        profile: undefined,
         isNewUser: false,
         trigger: 'signIn',
       })) as JWT;
@@ -63,19 +66,22 @@ describe('User ID type consistency', () => {
         throw new Error('Session callback not found');
       }
 
-      const session = await sessionCallback({
+      const session = (await sessionCallback({
         session: {
           user: {
             id: '', // Will be set by callback
             name: dbUser.name || '',
             email: dbUser.email || '',
-            image: null,
+            image: '',
+            role: 'active',
           },
           expires: new Date().toISOString(),
         },
         token,
         user: mockUser,
-      });
+        newSession: {},
+        trigger: 'update',
+      })) as Session;
 
       // Verify session.user.id is a string and matches database ID
       expect(session.user).toBeDefined();
@@ -114,6 +120,8 @@ describe('User ID type consistency', () => {
       const mockUser = {
         id: dbUser.id, // String ID from database, not telegramUserId
         name: dbUser.name || '',
+        email: dbUser.email,
+        emailVerified: null,
         image: '',
         role: 'active' as const,
       };
@@ -135,24 +143,27 @@ describe('User ID type consistency', () => {
         token: {} as JWT,
         user: mockUser,
         account: null,
-        profile: null,
+        profile: undefined,
         isNewUser: false,
         trigger: 'signIn',
       })) as JWT;
 
-      const session = await sessionCallback({
+      const session = (await sessionCallback({
         session: {
           user: {
             id: '',
             name: mockUser.name,
-            email: null,
-            image: null,
+            email: mockUser.email,
+            image: '',
+            role: 'active',
           },
           expires: new Date().toISOString(),
         },
         token,
         user: mockUser,
-      });
+        newSession: {},
+        trigger: 'update',
+      })) as Session;
 
       // Verify the session ID is a string and can be used directly
       expect(session.user).toBeDefined();

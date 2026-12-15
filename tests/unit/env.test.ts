@@ -18,7 +18,7 @@ describe('Environment Variables', () => {
     it('should have NEXTAUTH_SECRET defined', () => {
       expect(env.NEXTAUTH_SECRET).toBeDefined();
       expect(typeof env.NEXTAUTH_SECRET).toBe('string');
-      expect(env.NEXTAUTH_SECRET.length).toBeGreaterThan(0);
+      expect(env.NEXTAUTH_SECRET?.length ?? 0).toBeGreaterThan(0);
     });
 
     it('should have NEXTAUTH_URL defined', () => {

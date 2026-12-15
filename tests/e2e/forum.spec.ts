@@ -151,10 +151,10 @@ test.describe('Forum Viewing', () => {
     await expect(modalHeading).toBeVisible();
 
     // Get the input fields
-    const inputs = await page.locator('input#name').all();
-    expect(inputs.length).toBe(2);
-    const threadNameInput = inputs[0];
-    const contentInput = inputs[1];
+    const inputs = page.locator('input#name');
+    await expect(inputs).toHaveCount(2);
+    const threadNameInput = inputs.nth(0);
+    const contentInput = inputs.nth(1);
 
     // Type in the thread name input and press Enter
     await threadNameInput.fill('Test Thread Name');
@@ -342,9 +342,10 @@ test.describe.serial('Forum Content Creation', () => {
 
     // Fill in thread name and content
     // Note: There are two inputs with id="name", we need the first for thread name
-    const inputs = await page.locator('input#name').all();
-    await inputs[0].fill(testThreadName);
-    await inputs[1].fill(testThreadContent);
+    const inputs = page.locator('input#name');
+    await expect(inputs).toHaveCount(2);
+    await inputs.nth(0).fill(testThreadName);
+    await inputs.nth(1).fill(testThreadContent);
 
     // Click create button
     await page.locator('button.bg-red-600:has-text("Luo")').click();
@@ -735,9 +736,10 @@ test.describe.serial('Thread Menu', () => {
     await page.waitForLoadState('networkidle');
 
     await page.locator('button:has-text("Luo uusi lanka")').click();
-    const inputs = await page.locator('input#name').all();
-    await inputs[0].fill(menuTestThreadName);
-    await inputs[1].fill(menuTestThreadContent);
+    const inputs = page.locator('input#name');
+    await expect(inputs).toHaveCount(2);
+    await inputs.nth(0).fill(menuTestThreadName);
+    await inputs.nth(1).fill(menuTestThreadContent);
     await page.locator('button.bg-red-600:has-text("Luo")').click();
     await expect(
       page.locator('h4:has-text("Luo uusi lanka")')
@@ -939,9 +941,10 @@ test.describe.serial('Thread Menu', () => {
     await page.goto('/forum');
     await page.waitForLoadState('networkidle');
     await page.locator('button:has-text("Luo uusi lanka")').click();
-    const inputs = await page.locator('input#name').all();
-    await inputs[0].fill(deleteTestThreadName);
-    await inputs[1].fill('Content to be deleted');
+    const inputs = page.locator('input#name');
+    await expect(inputs).toHaveCount(2);
+    await inputs.nth(0).fill(deleteTestThreadName);
+    await inputs.nth(1).fill('Content to be deleted');
     await page.locator('button.bg-red-600:has-text("Luo")').click();
     await expect(
       page.locator('h4:has-text("Luo uusi lanka")')
