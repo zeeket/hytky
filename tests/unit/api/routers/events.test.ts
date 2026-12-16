@@ -327,6 +327,30 @@ describe('eventsRouter', () => {
     });
   });
 
+  it('counts all upcoming and ongoing events beyond the page limit', async () => {
+    const caller = createInternalServiceCaller();
+    const before = await caller.events.countUpcoming();
+    const now = Date.now();
+    const future = {
+      title: 'Future event',
+      startTime: new Date(now + 3600000),
+      endTime: new Date(now + 7200000),
+    };
+    const ongoing = { ...future, startTime: new Date(now - 3600000) };
+
+    await prisma.event.createMany({
+      data: [
+        ...Array.from({ length: 20 }, () => future),
+        { ...ongoing, status: 'tentative', allDay: true },
+        { ...ongoing, endTime: new Date(now - 1000) },
+        { ...future, status: 'cancelled' },
+        { ...future, deletedAt: new Date() },
+      ].map((event) => ({ ...event, calendarId: randomUUID() })),
+    });
+
+    expect(await caller.events.countUpcoming()).toBe(before + 21);
+  });
+
   describe('getUpcoming', () => {
     it('should return upcoming events without authentication', async () => {
       // This is a public procedure, no auth required

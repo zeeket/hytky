@@ -14,7 +14,23 @@ const syncEventSchema = z.object({
   status: z.string(),
 });
 
+function upcomingEventsWhere() {
+  const now = new Date();
+  return {
+    OR: [
+      { startTime: { lte: now }, endTime: { gte: now } },
+      { startTime: { gte: now } },
+    ],
+    deletedAt: null,
+    status: { in: ['confirmed', 'tentative'] },
+  };
+}
+
 export const eventsRouter = createTRPCRouter({
+  countUpcoming: publicProcedure.query(({ ctx }) =>
+    ctx.prisma.event.count({ where: upcomingEventsWhere() })
+  ),
+
   // Public query: Get upcoming events (including ongoing events)
   getUpcoming: publicProcedure
     .input(
@@ -24,25 +40,9 @@ export const eventsRouter = createTRPCRouter({
       })
     )
     .query(async ({ ctx, input }) => {
-      const now = new Date();
-
       const events = await ctx.prisma.event.findMany({
         where: {
-          // Include events that have started but not ended (ongoing events)
-          // OR events that haven't started yet (upcoming events)
-          OR: [
-            {
-              // Ongoing events: started but not ended
-              startTime: { lte: now },
-              endTime: { gte: now },
-            },
-            {
-              // Upcoming events: not started yet
-              startTime: { gte: now },
-            },
-          ],
-          deletedAt: null,
-          status: { in: ['confirmed', 'tentative'] },
+          ...upcomingEventsWhere(),
           ...(input.includeAllDay ? {} : { allDay: false }),
         },
         orderBy: [

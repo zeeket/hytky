@@ -46,6 +46,7 @@ const Home: NextPage = () => {
     locale === 'fi' ? fiContentTyped : enContentTyped;
 
   const hello = api.index.hello.useQuery();
+  const { data: eventCount = 0 } = api.events.countUpcoming.useQuery();
 
   return (
     <Layout>
@@ -95,12 +96,17 @@ const Home: NextPage = () => {
         />
         <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2 md:gap-10">
           <Link
-            className="flex max-w-xs flex-col justify-center gap-4 rounded-xl bg-white/10 p-4 text-center text-white hover:bg-white/20"
+            className="relative flex max-w-xs flex-col justify-center gap-4 rounded-xl bg-white/10 p-4 text-center text-white hover:bg-white/20"
             href="/events"
           >
             <h3 className="py-4 text-2xl font-bold">
               {content.UpcomingEvents}
             </h3>
+            {eventCount > 0 && (
+              <span className="bg-oldschool-orange absolute top-2 right-2 min-w-6 rounded-full px-1.5 text-sm leading-6 font-bold text-black">
+                {eventCount}
+              </span>
+            )}
           </Link>
 
           <Link
