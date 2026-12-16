@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /opt/webapp/docker
+if [[ $(uname -m) != x86_64 ]]; then echo "Unsupported production architecture" >&2; exit 1; fi
+if [[ ! -x /usr/local/bin/hytky-age ]] || [[ $(/usr/local/bin/hytky-age --version) != v1.4.0 ]]; then
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    bash ../ops/fetch-age "$tmp"
+    sudo install -m 0755 "$tmp/age/age" /usr/local/bin/hytky-age
+fi
+python3 ../ops/backup.py configure
+for unit in service timer; do
+    sudo install -m 0644 "../ops/hytky-backup.$unit" /etc/systemd/system/
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now hytky-backup.timer
+sudo systemctl start hytky-backup.service

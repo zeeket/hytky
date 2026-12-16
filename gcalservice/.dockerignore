@@ -4,3 +4,7 @@ tests
 *.md
 .git
 .gitignore
+
+*.age
+*.pem
+.env*

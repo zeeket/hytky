@@ -1,0 +1,15 @@
+.git
+**/node_modules
+.pnpm-store
+.next
+coverage
+coverage-jest
+test-results
+docker/hytky-postgres-data
+backups
+**/*.age
+**/*.pem
+**/.env
+**/.env.*
+**/.*.env
+**/__pycache__

@@ -255,3 +255,34 @@ help:
 	@grep -E '^[a-zA-Z]+:' Makefile | grep -v '^\.PHONY:' | sed -e 's/:.*//' -e 's/^/  /' -e 's/^/ /'
 	@echo ""
 	@grep -E '^#.*' Makefile | sed -e 's/^# //' -e 's/^/  /' -e 's/^/ /'
+
+.PHONY: backup-drive backup-status backup-list backup-restore-local backup-retention test-backup
+IDENTITY ?= $(HOME)/.config/hytky-backup/identity.age
+backup-restore-local: export FILE := $(value FILE)
+backup-restore-local: export IDENTITY := $(IDENTITY)
+
+# Create or retry today's encrypted production backup.
+backup-drive:
+	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py manual'
+
+# Show pending backups and recent verified uploads.
+backup-status:
+	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && systemctl is-active hytky-backup.timer && python3 ../ops/backup.py status'
+
+# List encrypted backups visible to the Drive uploader.
+backup-list:
+	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py list'
+
+# Review the 30 daily and 12 monthly recovery points without deleting files.
+backup-retention:
+	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py retention'
+
+# Restore a downloaded .dump.age archive into an isolated, disposable PostgreSQL.
+backup-restore-local:
+	bash ops/restore-local "$$FILE" "$$IDENTITY"
+
+# Run isolated backup tests with local age, Docker and gcalservice dependencies.
+test-backup:
+	python3 -m unittest discover -s ops
+	cd gcalservice && npm run build && node --import tsx --test tests/*.test.mjs
+	bash ops/test-backup-restore

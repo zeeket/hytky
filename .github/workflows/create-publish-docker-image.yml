@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       dbsync: ${{ steps.dbsync.outputs.digest }}
+      backup: ${{ steps.backup.outputs.digest }}
       digest: ${{ steps.build.outputs.digest }}
     environment: Production
     permissions:
@@ -71,6 +72,15 @@ jobs:
           done
           python3 -m unittest discover -s ops
 
+      - name: Build isolated backup worker
+        id: backup
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          push: true
+          context: ./gcalservice
+          tags: ghcr.io/zeeket/hytky/hytky:backup-${{ github.ref_name }}
+          labels: ${{ steps.meta.outputs.labels }}
+
       - name: Build and push Docker image
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -91,9 +101,17 @@ jobs:
     runs-on: ubuntu-latest
     environment: Production
     steps:
+      - name: Validate opt-in backup settings
+        env:
+          ENABLED: ${{ vars.BACKUP_ENABLED }}
+          FINGERPRINT: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
+        run: |
+          if [ "$ENABLED" = true ]; then test -n "$FINGERPRINT"; fi
+
       - name: Pull and restart updated containers
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
+          BACKUP_ENABLED: ${{ vars.BACKUP_ENABLED }}
           DOMAIN: ${{ secrets.DOMAIN }}
           RELEASE_SHA: ${{ github.sha }}
           DBSYNC_DIGEST: ${{ needs.build-and-push-image.outputs.dbsync }}
@@ -104,9 +122,14 @@ jobs:
           host: hytky.org
           username: dettmann
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
-          envs: RELEASE_SHA,DBSYNC_DIGEST,DOMAIN,RELEASE_TAG,RELEASE_DIGEST,TELEGRAM_ALERT_CHAT_ID
+          fingerprint: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
+          envs: BACKUP_ENABLED,RELEASE_SHA,DBSYNC_DIGEST,DOMAIN,RELEASE_TAG,RELEASE_DIGEST,TELEGRAM_ALERT_CHAT_ID
           script: |
             set -euo pipefail
+            if [[ "${BACKUP_ENABLED:-}" != true && -f "$HOME/.config/hytky-backup-service/config" ]]; then
+              echo "Refusing to silently drop existing backup configuration"
+              exit 1
+            fi
             disk_used=$(df -P / | awk 'NR == 2 {gsub("%", "", $5); print $5}')
             if [ "$disk_used" -ge 80 ]; then
               echo "Refusing deployment: root filesystem is ${disk_used}% full (80% limit)."
@@ -154,3 +177,19 @@ jobs:
             docker image prune -f
             docker builder prune -af --keep-storage 2GB
             sudo journalctl --vacuum-size=300M
+
+      - name: Configure daily encrypted backups
+        if: vars.BACKUP_ENABLED == 'true'
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          BACKUP_IMAGE: ghcr.io/zeeket/hytky/hytky@${{ needs.build-and-push-image.outputs.backup }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          BACKUP_DRIVE_ID: ${{ secrets.BACKUP_DRIVE_ID }}
+          BACKUP_DRIVE_CREDENTIALS: ${{ secrets.BACKUP_DRIVE_CREDENTIALS }}
+        with:
+          host: hytky.org
+          username: dettmann
+          key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
+          envs: BACKUP_IMAGE,BACKUP_AGE_RECIPIENT,BACKUP_DRIVE_ID,BACKUP_DRIVE_CREDENTIALS
+          script: bash /opt/webapp/ops/install-backup

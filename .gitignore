@@ -77,3 +77,8 @@ public/hytkylogo.png
 #gcal
 .gcalservice.env
 gcalservice/dist/
+
+# Local recovery artifacts
+*.dump.age
+identity.age
+ops/__pycache__/

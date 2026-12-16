@@ -195,6 +195,12 @@ the registry services. The release workflow reapplies host settings on existing
 servers. Push a tag such as `v1.0.0` on a commit from `main` to trigger
 [the production release workflow](.github/workflows/create-publish-docker-image.yml).
 
+### Encrypted Google Drive backups
+
+See the [daily and monthly backup runbook](docs/drive-backups.md) for key
+generation, opt-in deployment, retention, alerts and a local recovery drill.
+Use `make test-backup` to test the pipeline without Workspace credentials.
+
 ### Production release checks
 
 A release publishes the app and migration runner in the same GHCR repository
@@ -205,8 +211,8 @@ image changes separately. Never build the migration runner on the live host.
 
 The deployment compares applied migration checksums with the tagged checkout.
 Pending migrations require a readable custom-format archive in
-`~/hytky-backups/` on the server. Copy these archives off-host and manage
-retention separately. Keep migrations compatible with the running app.
+`~/hytky-backups/` on the server. Keep these local archives separate from the encrypted
+Drive pipeline. Never copy a raw dump to Drive. Keep migrations compatible with the running app.
 If a migration fails, inspect the database before retrying. Reverting an app
 image does not revert database changes.
 

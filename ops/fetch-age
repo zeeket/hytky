@@ -1,0 +1,6 @@
+#!/bin/bash
+# Called with an empty private directory, on Linux x86_64.
+set -euo pipefail
+tmp=${1:?}
+curl -fsSL --max-time 90 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o "$tmp/age.tar.gz"
+(cd "$tmp" && echo '63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tar.gz' | sha256sum -c - && tar xzf age.tar.gz age/age age/age-keygen)

@@ -16,7 +16,7 @@ COPY src ./src
 RUN npm run build
 
 # Remove devDependencies to reduce image size
-RUN npm prune --production
+RUN npm prune --production && chmod 0644 package.json
 
 # Run the service
 CMD ["node", "dist/index.js"]

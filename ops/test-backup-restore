@@ -1,0 +1,51 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+source_db=hytky-source-$(openssl rand -hex 8)
+recovered=
+cleanup() {
+  docker stop "$source_db" >/dev/null || true
+  if [[ "$recovered" == hytky-recovery-* ]]; then docker stop "$recovered" >/dev/null; fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+image=$(awk -F"'" '/image: .postgres:/{print $2}' docker/docker-compose.prod.tls-registry.yml)
+docker run --rm -d --name "$source_db" --network none --tmpfs /var/lib/postgresql:rw,nosuid,nodev \
+    -e POSTGRES_HOST_AUTH_METHOD=trust "$image" >/dev/null
+for attempt in {1..60}; do
+    if docker exec "$source_db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+    sleep 1
+done
+docker exec "$source_db" psql -U postgres -v ON_ERROR_STOP=1 -c "
+  CREATE TABLE _prisma_migrations (migration_name text PRIMARY KEY);
+  INSERT INTO _prisma_migrations VALUES ('initial');
+  CREATE TABLE events (id int PRIMARY KEY, title text NOT NULL);
+  INSERT INTO events VALUES (1,'private-sentinel');"
+age-keygen -o "$tmp/identity" 2>/dev/null
+recipient=$(age-keygen -y "$tmp/identity")
+openssl genpkey -algorithm Ed25519 -out "$tmp/sign.pem"
+openssl pkey -in "$tmp/sign.pem" -pubout -out "$tmp/verify.pem"
+PYTHONPATH=ops python3 - "$tmp" "$source_db" "$recipient" <<'PY'
+import backup, sys, shutil
+from pathlib import Path
+backup.ROOT = Path(sys.argv[1])
+backup.QUEUE = backup.ROOT / "pending"
+backup.QUEUE.mkdir()
+backup.AGE = shutil.which("age")
+# This disposable fixture has its own known small storage requirement.
+backup.check_space = lambda required=0: None
+pg = ["docker", "exec", sys.argv[2], "pg_dump", "-Fc", "-U", "postgres", "postgres"]
+backup.produce("2026-01-01", sys.argv[3], pg)
+PY
+file="$tmp/hytky-2026-01-01.dump.age"
+node gcalservice/tests/drive-sink.mjs "$tmp/pending/2026-01-01" "$recipient" "$tmp/verify.pem" "$file"
+make --no-print-directory backup-restore-local FILE="$file" IDENTITY="$tmp/identity" > "$tmp/log"
+recovered=$(awk '/^Inspect with/{print $6}' "$tmp/log")
+[[ "$recovered" == hytky-recovery-* ]]
+result=$(docker exec "$recovered" psql -XAt -U postgres -v ON_ERROR_STOP=1 -c "
+ SELECT migration_name,title FROM _prisma_migrations,events WHERE id=1;
+ SELECT count(*) FROM pg_constraint WHERE conrelid='events'::regclass AND contype='p';")
+[[ "$result" == $'initial|private-sentinel\n1' ]]
+echo "PostgreSQL backup round trip passed"

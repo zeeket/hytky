@@ -1,0 +1,29 @@
+#!/bin/bash
+# Deliberately accepts no database address or existing container.
+set -euo pipefail
+archive=${1:?Specify an encrypted .dump.age file}
+identity=${2:?Specify an age identity}
+[[ -f "$archive" && "$archive" == *.dump.age && -f "$identity" ]]
+archive=$(realpath "$archive")
+identity=$(realpath "$identity")
+cd "$(dirname "$0")/.."
+image=$(awk -F"'" '/image: .postgres:/{print $2}' docker/docker-compose.prod.tls-registry.yml)
+[[ "$image" == postgres:19-alpine@sha256:* ]]
+name=hytky-recovery-$(openssl rand -hex 8)
+docker run --rm -d --name "$name" --network none --tmpfs /var/lib/postgresql:rw,nosuid,nodev \
+    -e POSTGRES_HOST_AUTH_METHOD=trust "$image" >/dev/null
+trap 'docker stop "$name" >/dev/null' EXIT
+for attempt in {1..60}; do
+    if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+    sleep 1
+done
+docker exec "$name" pg_isready -h 127.0.0.1 -U postgres
+inner=$(mktemp)
+trap 'rm -f "$inner"; docker stop "$name" >/dev/null' EXIT
+age -d -i "$identity" "$archive" > "$inner"
+age -d -i "$identity" "$inner" | docker exec -i "$name" pg_restore -U postgres -d postgres --exit-on-error --single-transaction
+docker exec "$name" psql -X -U postgres -v ON_ERROR_STOP=1 -c "SELECT count(*) AS public_tables FROM pg_tables WHERE schemaname='public';"
+rm -f "$inner"
+trap - EXIT
+echo "Inspect with docker exec -it $name psql -U postgres"
+echo "Stop and discard this disposable restore with docker stop $name"

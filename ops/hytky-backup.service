@@ -1,0 +1,13 @@
+[Unit]
+Description=Encrypt PostgreSQL and verify daily Google Drive backup
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=dettmann
+WorkingDirectory=/opt/webapp/docker
+EnvironmentFile=/etc/default/hytky-disk-monitor
+ExecStart=/usr/bin/python3 /opt/webapp/ops/backup.py daily
+TimeoutStartSec=45min
+UMask=0077
