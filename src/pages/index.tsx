@@ -1,3 +1,4 @@
+import { ArrowRightOnRectangleIcon } from '@heroicons/react/24/outline';
 import { type NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -165,9 +166,12 @@ const AuthShowcase: React.FC = () => {
           </Link>
         )}
         <button
-          className="rounded-full bg-white/10 px-10 py-3 font-semibold text-white no-underline transition hover:bg-white/20"
+          className="flex items-center gap-2 rounded-full bg-white/10 px-10 py-3 font-semibold text-white no-underline transition hover:bg-white/20"
           onClick={sessionData ? () => void signOut() : () => void signIn()}
         >
+          {sessionData && (
+            <ArrowRightOnRectangleIcon className="h-5 w-5 shrink-0" />
+          )}
           {sessionData ? content.SignOut : content.SignIn}
         </button>
       </div>
