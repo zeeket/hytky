@@ -54,14 +54,16 @@ services:
 
   dbsync:
     platform: 'linux/amd64'
-    build:
-      context: ../
-      dockerfile: docker/Dockerfile.dbsync
+    image: 'ghcr.io/zeeket/hytky/hytky:dbsync-${HYTKY_IMAGE_TAG:-latest}'
+    mem_limit: 256m
+    memswap_limit: 384m
+    cpus: 0.75
     env_file:
       - ../.env
     logging: *default-logging
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     restart: no
 
   hytkybot:

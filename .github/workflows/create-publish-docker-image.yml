@@ -11,10 +11,13 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}/hytky
 
+concurrency: production-release
+
 jobs:
   build-and-push-image:
     runs-on: ubuntu-latest
     outputs:
+      dbsync: ${{ steps.dbsync.outputs.digest }}
       digest: ${{ steps.build.outputs.digest }}
     environment: Production
     permissions:
@@ -24,17 +27,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
-      - name: Get current branch and exit if not main
+      - name: Require release commit on main
         run: |
-          raw=$(git branch -r --contains ${{ github.ref }})
-          branch=${raw##*/}
-          echo "{name}=branch" >> $GITHUB_OUTPUT
-          echo "Branch is $branch."
-          if [ "$branch" != "main" ]; then
-            echo "Not on main branch, exiting."
-            exit 0
-          fi
+          git merge-base --is-ancestor HEAD origin/main
 
       - name: Log in to the Container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -49,6 +47,30 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
+      - name: Build migration image
+        id: dbsync
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          push: true
+          file: docker/Dockerfile.dbsync
+          tags: |
+            ghcr.io/zeeket/hytky/hytky:dbsync-${{ github.ref_name }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Exercise migration image on fresh PostgreSQL twice
+        env:
+          IMAGE: ghcr.io/zeeket/hytky/hytky@${{ steps.dbsync.outputs.digest }}
+        run: |
+          docker network create migration-test
+          pg=$(awk -F"'" '/image: .postgres:/{print $2}' docker/docker-compose.prod.tls-registry.yml)
+          docker run -d --network migration-test --name postgres -e POSTGRES_PASSWORD=test "$pg"
+          timeout 60 bash -c 'until docker exec postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          for attempt in 1 2; do
+            docker run --rm --network migration-test --memory 256m --memory-swap 384m --cpus 0.75 \
+              -e DATABASE_URL=postgresql://postgres:test@postgres:5432/postgres "$IMAGE"
+          done
+          python3 -m unittest discover -s ops
+
       - name: Build and push Docker image
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -60,6 +82,9 @@ jobs:
           secrets: | # pass insensitive buildtime variables to docker
             "NEXT_PUBLIC_TG_INFO_CHANNEL=${{ vars.NEXT_PUBLIC_TG_INFO_CHANNEL }}"
 
+      - name: Promote tested migration image for fresh installs
+        run: docker buildx imagetools create -t ghcr.io/zeeket/hytky/hytky:dbsync-latest ghcr.io/zeeket/hytky/hytky@${{ steps.dbsync.outputs.digest }}
+
   deploy:
     name: Deploy to Production
     needs: build-and-push-image
@@ -70,6 +95,8 @@ jobs:
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           DOMAIN: ${{ secrets.DOMAIN }}
+          RELEASE_SHA: ${{ github.sha }}
+          DBSYNC_DIGEST: ${{ needs.build-and-push-image.outputs.dbsync }}
           RELEASE_TAG: ${{ github.ref_name }}
           RELEASE_DIGEST: ${{ needs.build-and-push-image.outputs.digest }}
           TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
@@ -77,47 +104,53 @@ jobs:
           host: hytky.org
           username: dettmann
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
-          envs: DOMAIN,RELEASE_TAG,RELEASE_DIGEST,TELEGRAM_ALERT_CHAT_ID
+          envs: RELEASE_SHA,DBSYNC_DIGEST,DOMAIN,RELEASE_TAG,RELEASE_DIGEST,TELEGRAM_ALERT_CHAT_ID
           script: |
+            set -euo pipefail
             disk_used=$(df -P / | awk 'NR == 2 {gsub("%", "", $5); print $5}')
             if [ "$disk_used" -ge 80 ]; then
               echo "Refusing deployment: root filesystem is ${disk_used}% full (80% limit)."
               exit 1
             fi
-            until curl -sf https://hytky.org/api/health; do sleep 10; done
+            curl -fsS --max-time 10 https://hytky.org/api/health
+            sudo git -C /opt/webapp fetch origin main
+            sudo git -C /opt/webapp merge-base --is-ancestor "$RELEASE_SHA" origin/main
+            sudo git -C /opt/webapp merge-base --is-ancestor HEAD "$RELEASE_SHA"
             sudo git -C /opt/webapp checkout docker/nginx-conf/user_conf.d/tls.conf
-            sudo git -C /opt/webapp pull
+            sudo git -C /opt/webapp merge --ff-only "$RELEASE_SHA"
             sudo sed -i "s/sub.yourdomain.org/$DOMAIN www.$DOMAIN/g" /opt/webapp/docker/nginx-conf/user_conf.d/tls.conf
-            sudo install -D -m 0755 /opt/webapp/ops/hytky-disk-monitor /usr/local/sbin/hytky-disk-monitor
-            sudo install -D -m 0644 /opt/webapp/ops/hytky-disk-monitor.service /etc/systemd/system/hytky-disk-monitor.service
-            sudo install -D -m 0644 /opt/webapp/ops/hytky-disk-monitor.timer /etc/systemd/system/hytky-disk-monitor.timer
-            printf 'TELEGRAM_ALERT_CHAT_ID=%s\n' "$TELEGRAM_ALERT_CHAT_ID" | sudo tee /etc/default/hytky-disk-monitor >/dev/null
+            test -n "$TELEGRAM_ALERT_CHAT_ID"
+            printf 'TELEGRAM_ALERT_CHAT_ID=%s\n' "$TELEGRAM_ALERT_CHAT_ID" | sudo sh -c 'umask 077; cat > /etc/default/hytky-disk-monitor'
             sudo chmod 0600 /etc/default/hytky-disk-monitor
-            sudo systemctl daemon-reload
-            sudo systemctl enable --now hytky-disk-monitor.timer
-            sudo install -d -m 0755 /etc/systemd/journald.conf.d
-            printf '[Journal]\nSystemMaxUse=300M\nRuntimeMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/limits.conf >/dev/null
-            sudo systemctl restart systemd-journald
+            sudo bash /opt/webapp/ops/configure-host
             cd /opt/webapp/docker
             export HYTKY_IMAGE_TAG="$RELEASE_TAG"
             docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml pull || exit 1
-            # Keep the local version tag for rollback and verify it before starting anything.
             image=ghcr.io/zeeket/hytky/hytky
-            if ! docker image inspect "$image:$RELEASE_TAG" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fxq "$image@$RELEASE_DIGEST"; then
-              echo "Refusing deployment: $RELEASE_TAG does not match the published digest."
+            verify_image() {
+              docker image inspect "$image:$1" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fx "$image@$2"
+              test "$(docker image inspect "$image:$1" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$RELEASE_SHA"
+            }
+            verify_image "$RELEASE_TAG" "$RELEASE_DIGEST"
+            verify_image "dbsync-$RELEASE_TAG" "$DBSYNC_DIGEST"
+            dc=(docker compose --env-file /opt/webapp/.env -f docker-compose.prod.tls-registry.yml)
+            running=$(docker inspect "$("${dc[@]}" ps -q postgres)" --format '{{.Config.Image}}')
+            expected=$("${dc[@]}" config --images postgres)
+            if [ "$running" != "$expected" ]; then
+              echo "PostgreSQL image differs. Complete the database upgrade separately before deploying."
               exit 1
             fi
-            python3 /opt/webapp/ops/deploy.py || exit 1
-            # Keep the two newest versioned hytky images for rollback, then reclaim
-            # dangling image layers and old BuildKit cache. Named volumes are untouched.
-            mapfile -t old_hytky_images < <(docker image ls ghcr.io/zeeket/hytky/hytky --format '{{.Tag}} {{.ID}}' \
-              | awk '$1 ~ /^v?[0-9]+\\.[0-9]+\\.[0-9]+$/ {print}' \
-              | sort -Vr -k1,1 \
-              | awk '!seen[$2]++ {count++; if (count > 2) print $2}' \
-              | sort -u)
-            if [ "${#old_hytky_images[@]}" -gt 0 ]; then
-              docker image rm "${old_hytky_images[@]}" || true
-            fi
+            python3 /opt/webapp/ops/deploy.py
+            curl -fsS --retry 12 --retry-all-errors --retry-delay 3 --max-time 10 \
+              -G https://hytky.org/api/trpc/events.getUpcoming --data-urlencode 'input={"json":{"limit":1}}' \
+              | python3 -c 'import json,sys; sys.exit("result" not in json.load(sys.stdin))'
+            # Keep current and two previous releases. Remove tags individually, never volumes.
+            for prefix in '' dbsync-; do
+              docker image ls "$image" --format '{{.Tag}}' | grep -E "^${prefix}v[0-9]+[.][0-9]+[.][0-9]+$" | sort -Vr | tail -n +4 |
+                while read -r tag; do
+                  if [ "$tag" != "$prefix$RELEASE_TAG" ]; then docker image rm "$image:$tag"; fi
+                done
+            done
             docker image prune -f
             docker builder prune -af --keep-storage 2GB
             sudo journalctl --vacuum-size=300M

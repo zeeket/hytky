@@ -11,8 +11,9 @@ COMPOSE_FILE=/opt/webapp/docker/docker-compose.prod.tls-registry.yml
 used=$(df -P / | awk 'NR == 2 {gsub("%", "", $5); print $5}')
 mkdir -p "$STATE_DIR"
 
-if [ "$used" -ge "$THRESHOLD" ]; then
-  if [ ! -e "$STATE_FILE" ]; then
+alert() {
+    local state=$1 message=$2
+    if [ -e "$state" ]; then return; fi
     bot_container=$(docker compose --env-file /opt/webapp/.env -f "$COMPOSE_FILE" ps -q hytkybot)
     if [ -z "$bot_container" ]; then
       echo "hytkybot container is not running" >&2
@@ -20,18 +21,41 @@ if [ "$used" -ge "$THRESHOLD" ]; then
     fi
     bot_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$bot_container")
     bot_url="http://${bot_ip}:3000/announce"
-    message="⚠️ hytky production disk alert: root filesystem is ${used}% full (alert threshold ${THRESHOLD}%)."
     payload=$(printf '{"message":"%s","user":"%s"}' "$message" "$CHAT_ID")
-    response=$(curl --fail --silent --show-error \
+    response=$(curl --max-time 10 --fail --silent --show-error \
       --header 'Content-Type: application/json' \
       --data "$payload" "$bot_url")
     if ! printf '%s' "$response" | grep -q '"success":true'; then
       echo "hytkybot did not confirm delivery: $response" >&2
       exit 1
     fi
-    touch "$STATE_FILE"
-    echo "Sent disk usage alert at ${used}%"
-  fi
+    touch "$state"
+}
+
+if [ "$used" -ge "$THRESHOLD" ]; then
+    alert "$STATE_FILE" "⚠️ hytky root disk usage is ${used}%."
 elif [ "$used" -lt "$RESET_THRESHOLD" ]; then
-  rm -f "$STATE_FILE"
+    rm -f "$STATE_FILE"
 fi
+
+available=$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)
+swap=$(awk '/^SwapTotal:/ {total=$2} /^SwapFree:/ {print total ? int(100*(total-$2)/total) : 100}' /proc/meminfo)
+if (( available < 128 || swap >= 50 )); then
+    alert "$STATE_DIR/memory" "⚠️ hytky has ${available} MiB available RAM and ${swap}% swap usage (100% if disabled)."
+elif (( available >= 192 && swap < 40 )); then
+    rm -f "$STATE_DIR/memory"
+fi
+
+# This kernel counter resets on reboot.
+oom=$(awk '/^oom_kill / {print $2}' /proc/vmstat)
+boot=$(cat /proc/sys/kernel/random/boot_id)
+previous=$oom
+if [[ -f "$STATE_DIR/oom" ]]; then
+    read -r last_boot count < "$STATE_DIR/oom"
+    if [[ "$last_boot" == "$boot" ]]; then previous=$count; else previous=0; fi
+fi
+if (( oom > previous )); then
+    alert "$STATE_DIR/oom-$boot-$oom" "⚠️ hytky recorded $((oom-previous)) new out-of-memory kills."
+fi
+echo "$boot $oom" > "$STATE_DIR/oom.tmp"
+mv "$STATE_DIR/oom.tmp" "$STATE_DIR/oom"

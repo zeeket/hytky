@@ -214,3 +214,25 @@ server to pull the new image and restart the containers via `docker compose` (se
 - Use src/server/utis/validators
 - Use toasts
 - Calendar integration that updates events page
+
+### Production release checks
+
+A release publishes the app and migration runner in the same GHCR repository
+under `vX.Y.Z` and `dbsync-vX.Y.Z`. Registry deployments require both images.
+The workflow verifies their digests and Git revisions and expects an existing,
+healthy PostgreSQL instance matching the configured image. Handle database
+image changes separately. Never build the migration runner on the live host.
+
+The deployment compares applied migration checksums with the tagged checkout.
+Pending migrations require a readable custom-format archive in
+`~/hytky-backups/` on the server. Copy these archives off-host and manage
+retention separately. Keep migrations compatible with the running app.
+If a migration fails, inspect the database before retrying. Reverting an app
+image does not revert database changes.
+
+OpenTofu cloud-init and releases both run `ops/configure-host` to provision
+2 GiB of persistent swap, journal limits, and the monitoring timer. Alerts
+activate when the release workflow installs the Production recipient secret.
+Releases require
+160 MiB available RAM and 512 MiB free swap. The five-minute disk monitor
+also alerts on low available memory, swap pressure, and new kernel OOM kills.

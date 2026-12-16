@@ -15,8 +15,5 @@ COPY prisma.config.ts ./
 # Generate Prisma Client
 RUN pnpm exec prisma generate
 
-ARG DATABASE_URL=${DATABASE_URL}
-ENV DATABASE_URL=${DATABASE_URL}
 ENV NODE_ENV=production
-
-CMD sh -c "pnpm exec prisma migrate deploy --schema /app/prisma/schema.prisma && node prisma/seed.ts"
+CMD ["sh", "-ec", "./node_modules/.bin/prisma migrate deploy --schema /app/prisma/schema.prisma && exec node prisma/seed.ts"]

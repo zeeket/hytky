@@ -84,7 +84,10 @@ def deploy(services):
         print(f"Could not capture previous containers: {error}", file=sys.stderr)
         before = None
     end = time.time()
-    options = ["--no-deps", *services] if services else ["--pull", "never", "--remove-orphans"]
+    options = ["--no-deps", *services] if services else [
+        "--no-build", "--pull", "never", "--no-deps",
+        "hytky", "nginx", "gcalservice", "hytkybot",
+    ]
     subprocess.run([*COMPOSE, "up", "-d", *options], check=True)
     if not services:
         subprocess.run([*COMPOSE, "restart", "nginx"], check=True)
@@ -111,4 +114,7 @@ def deploy(services):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        from release import migrate
+        migrate(COMPOSE)
     deploy(sys.argv[1:])

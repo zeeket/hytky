@@ -1,6 +1,7 @@
 [Unit]
 Description=Check production disk usage and alert through hytkybot
 After=docker.service
+ConditionPathExists=/etc/default/hytky-disk-monitor
 
 [Service]
 Type=oneshot

@@ -1,0 +1,36 @@
+#!/bin/bash
+# Shared by cloud-init and release deployments. Never reformat existing swap.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+swap=/swap-hytky
+if [[ ! -e "$swap" && ! -L "$swap" ]]; then
+    available=$(df -Pk / | awk 'NR==2 { print $4 }')
+    (( available > 3*1024*1024 )) || { echo "Insufficient space for swap" >&2; exit 1; }
+    temp=$(mktemp /swap-hytky.XXXXXX)
+    trap 'rm -f "$temp"' EXIT
+    dd if=/dev/zero of="$temp" bs=1M count=2048 status=none
+    mkswap "$temp"
+    mv -n "$temp" "$swap"
+fi
+[[ -f "$swap" && ! -L "$swap" && $(stat -c '%u:%s' "$swap") == 0:2147483648 ]]
+chmod 600 "$swap"
+if ! swapon --show=NAME --noheadings | grep -Fxq "$swap"; then
+    swapon "$swap"
+fi
+if ! grep -Eq '^/swap-hytky[[:space:]]+none[[:space:]]+swap[[:space:]]' /etc/fstab; then
+    echo '/swap-hytky none swap sw,nofail 0 0' >>/etc/fstab
+fi
+
+install -D -m 0755 hytky-disk-monitor /usr/local/sbin/hytky-disk-monitor
+for unit in service timer; do
+    install -D -m 0644 "hytky-disk-monitor.$unit" /etc/systemd/system/
+done
+install -d -m 0755 /etc/systemd/journald.conf.d
+limits=/etc/systemd/journald.conf.d/limits.conf
+if ! printf '[Journal]\nSystemMaxUse=300M\nRuntimeMaxUse=100M\n' | cmp -s - "$limits"; then
+    printf '[Journal]\nSystemMaxUse=300M\nRuntimeMaxUse=100M\n' >"$limits"
+    systemctl restart systemd-journald
+fi
+systemctl daemon-reload
+systemctl enable --now hytky-disk-monitor.timer
