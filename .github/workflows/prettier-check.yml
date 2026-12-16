@@ -4,14 +4,12 @@ on:
   push:
     paths-ignore:
       - 'infrastructure/**'
-      - 'ansible/**'
       - 'docs/**'
       - '**.md'
       - '.github/**'
   pull_request:
     paths-ignore:
       - 'infrastructure/**'
-      - 'ansible/**'
       - 'docs/**'
       - '**.md'
       - '.github/**'

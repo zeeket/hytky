@@ -1,4 +1,4 @@
-.PHONY: dev cert rmi prod rmip migrate migrate-reset baseline testconnect prepareprod startprod generate-internal-api-secret sync-calendar logs backup restore help
+.PHONY: dev cert rmi prod rmip migrate migrate-reset baseline generate-internal-api-secret sync-calendar logs backup restore help
 
 SHELL := /bin/bash
 MYPATH := $(shell pwd)
@@ -201,47 +201,6 @@ baseline:
 seed:
 	docker build -f docker/Dockerfile.dbsync --platform linux/amd64 -t hytky-dbsync .
 	docker run --network docker_default --platform linux/amd64 --env-file ./.env -it --entrypoint "node" hytky-dbsync prisma/seed.ts
-
-# Test connection to the server at the address given. Usage: 'make testconnect IP=123.123.123.123'.
-testconnect:
-	ansible -i $(IP), -u root --private-key=$(SSH_KEY) all -m ping
-
-# Prepare production environment at the address given. Usage: 'make prepareprod IP=123.123.123.123 DOMAIN=example.com CERTBOT_EMAIL=ex@mpl.ee'.
-prepareprod:
-ifeq ($(MAKECMDGOALS),prepareprod)
-ifndef IP
-ifndef DOMAIN
-	$(error DOMAIN is not defined. Usage: make prepareprod DOMAIN=yourdomain.com CERTBOT_EMAIL=youremail@example.com)
-endif 
-ifndef CERTBOT_EMAIL
-	$(error CERTBOT_EMAIL is not defined. Usage: make prepareprod DOMAIN=yourdomain.com CERTBOT_EMAIL=youremail@example.com)
-endif
-endif
-ifdef IP
-ansible-playbook -i $(IP), --user=root --private-key=$(SSH_KEY) ansible/install-docker-compose.yml -e @ansible/vars.yml	
-ansible-playbook -i $(IP), --user=root --private-key=$(SSH_KEY) ansible/copy-files-to-production.yml
-endif
-ifdef DOMAIN
-ifdef CERTBOT_EMAIL
-	ansible-playbook -i $(DOMAIN), --user=root --private-key=$(SSH_KEY) ansible/install-docker-compose.yml -e @ansible/vars.yml
-	ansible-playbook -i $(DOMAIN), --user=root --private-key=$(SSH_KEY) ansible/copy-files-to-production.yml -e "domain=$(DOMAIN) certbot_email=$(CERTBOT_EMAIL)"
-endif
-endif
-endif
-
-# Start production environment at the address given. Usage: 'make startprod IP=123.123.123.123'.
-startprod:
-ifeq ($(MAKECMDGOALS),startprod)
-ifndef IP
-ifndef DOMAIN
-    $(error DOMAIN is not defined. Usage: make prepareprod DOMAIN=yourdomain.com or make startprod IP=)
-endif
-	ansible-playbook -i $(DOMAIN), --user=root --private-key=$(SSH_KEY) ansible/start-production-https.yml
-endif
-ifdef IP
-	ansible-playbook -i $(IP), --user=root --private-key=$(SSH_KEY) ansible/start-production-http.yml
-endif
-endif
 
 # Generate a secure INTERNAL_API_SECRET. Usage: 'make generate-internal-api-secret'.
 generate-internal-api-secret:

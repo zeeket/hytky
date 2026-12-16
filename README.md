@@ -187,33 +187,13 @@ To change the value to point to your own [HYTKYbot](https://github.com/zeeket/HY
 
 You should then be able to fetch the latest working image from your GHCR and simulate a deployment locally with `make regprod`
 
-### Deployment requirements
+### Provisioning and releases
 
-- [Ansible](https://github.com/ansible/ansible) & access to a x86_64 `apt` based Linux production server
-
-### Initial deployment instructions
-
-Replace 123.123.123.123 with your server's IP. Makefile asssumes you authenticate with `~/.ssh/id_rsa`.
-
-1. `make testconnect IP=123.123.123.123` should succeed
-2. `make prepareprod IP=123.123.123.123`
-3. `make startprod IP=123.123.123.123`
-
-### Continuous delivery
-
-To push a new image, `git tag` a commit on the main branch with a semantic version number (for example `v1.0.0`).
-This triggers a GitHub Actions workflow that builds and pushes the image to GHCR, then SSHes into the production
-server to pull the new image and restart the containers via `docker compose` (see `.github/workflows/create-publish-docker-image.yml`).
-
-## TODO
-
-- Allow image submissions to posts and store them in minio (S3).
-- English language option for forum UI.
-- Seed db from JSON if `prisma/eventArchive.json` or `prisma/forumArchive.json` exist.
-- Remotely back up a deployment's database to `prisma/forumBackup.json` with a command.
-- Use src/server/utis/validators
-- Use toasts
-- Calendar integration that updates events page
+OpenTofu provisions the DigitalOcean host using the configuration in
+[`infrastructure/`](infrastructure/). Cloud-init configures new hosts and starts
+the registry services. The release workflow reapplies host settings on existing
+servers. Push a tag such as `v1.0.0` on a commit from `main` to trigger
+[the production release workflow](.github/workflows/create-publish-docker-image.yml).
 
 ### Production release checks
 
@@ -236,3 +216,13 @@ activate when the release workflow installs the Production recipient secret.
 Releases require
 160 MiB available RAM and 512 MiB free swap. The five-minute disk monitor
 also alerts on low available memory, swap pressure, and new kernel OOM kills.
+
+## TODO
+
+- Allow image submissions to posts and store them in minio (S3).
+- English language option for forum UI.
+- Seed db from JSON if `prisma/eventArchive.json` or `prisma/forumArchive.json` exist.
+- Remotely back up a deployment's database to `prisma/forumBackup.json` with a command.
+- Use src/server/utis/validators
+- Use toasts
+- Calendar integration that updates events page
