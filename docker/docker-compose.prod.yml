@@ -40,14 +40,14 @@ services:
     restart: always
 
   postgres:
-    image: 'postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58'
+    image: 'postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89'
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_DB=postgres
     env_file:
       - ../.env
     volumes:
-      - ./hytky-postgres-data:/var/lib/postgresql:rw
+      - prod-postgres19:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -d postgres -U postgres']
       interval: 10s
@@ -82,3 +82,6 @@ services:
       hytky:
         condition: service_healthy
     restart: always
+
+volumes:
+  prod-postgres19:

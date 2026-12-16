@@ -45,6 +45,20 @@ The forum login is designed to be exclusive to members of certain Telegram group
 5. **All set!** :rocket: Use `make dev` for hot reloading **or** `make prod` for a production-like environment. :tada:
    - Production environments should be seeded manually with `make seed`
 
+### Local PostgreSQL 19
+
+`make dev` and `make prod` use separate named volumes for PostgreSQL 19.
+Both start with an empty database on first use. Before recreating an older
+local container, export any data you want to keep with `pg_dump` and verify
+the dump. Restore it into a fresh PostgreSQL 19 database before running
+migrations or seeding. The Makefile backup and restore targets operate on
+the live server.
+
+Both registry configurations mount `docker/hytky-postgres-data`. PostgreSQL
+19 uses `19/docker` under that directory. An existing `18/docker` cluster
+requires a separate migration before deployment. Keep it intact for rollback.
+After writes resume on 19, switching back to 18 would lose newer changes.
+
 ### Local HTTPS
 
 Logging in locally requires HTTPS on a real domain: Telegram's OIDC provider
