@@ -211,8 +211,10 @@ If a migration fails, inspect the database before retrying. Reverting an app
 image does not revert database changes.
 
 OpenTofu cloud-init and releases both run `ops/configure-host` to provision
-2 GiB of persistent swap, journal limits, and the monitoring timer. Alerts
-activate when the release workflow installs the Production recipient secret.
+2 GiB of persistent swap, journal limits, and the monitoring timer.
+Cloud-init writes the Production secret `TELEGRAM_ALERT_CHAT_ID` to
+`/etc/default/hytky-disk-monitor` (root-only, mode `0600`) on first boot.
+Each release refreshes the recipient on existing hosts.
 Releases require
 160 MiB available RAM and 512 MiB free swap. The five-minute disk monitor
 also alerts on low available memory, swap pressure, and new kernel OOM kills.

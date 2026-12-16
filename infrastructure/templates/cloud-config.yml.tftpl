@@ -13,6 +13,11 @@ chpasswd:
   - {name: dettmann, type: RANDOM }
 ssh_pwauth: false
 write_files:
+  - path: /etc/default/hytky-disk-monitor
+    owner: root:root
+    permissions: '0600'
+    content: |
+      TELEGRAM_ALERT_CHAT_ID=${alert_chat_id}
   - path: /opt/secrets/.env
     content: |
       ${indent(6, dotenv)}

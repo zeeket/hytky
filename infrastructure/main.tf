@@ -57,6 +57,7 @@ data "cloudinit_config" "config" {
         dotenv             = local.dotenv,
         hytkybot_dotenv    = local.hytkybot_dotenv
         gcalservice_dotenv = local.gcalservice_dotenv
+        alert_chat_id      = var.TELEGRAM_ALERT_CHAT_ID
         ROOT_PASSWORD      = var.ROOT_PASSWORD
       }
     )

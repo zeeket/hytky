@@ -66,6 +66,17 @@ variable "NEXT_PUBLIC_TG_INFO_CHANNEL" {
   type        = string
 }
 
+variable "TELEGRAM_ALERT_CHAT_ID" {
+  description = "Telegram user ID for production host alerts"
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.TELEGRAM_ALERT_CHAT_ID))
+    error_message = "Provide a positive numeric Telegram user ID for host alerts."
+  }
+}
+
 variable "TG_BOT_TOKEN" {
   description = "Telegram Bot Token, used by HYTKYbot to call the Telegram Bot API"
   type        = string
