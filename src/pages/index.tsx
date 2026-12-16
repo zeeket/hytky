@@ -45,7 +45,10 @@ const Home: NextPage = () => {
   const content: IndexContent =
     locale === 'fi' ? fiContentTyped : enContentTyped;
 
-  const hello = api.index.hello.useQuery();
+  const hello = api.index.hello.useQuery(
+    { locale: locale === 'fi' ? 'fi' : 'en' },
+    { refetchInterval: (query) => query.state.data?.refreshAfterMs ?? false }
+  );
   const { data: eventCount = 0 } = api.events.countUpcoming.useQuery();
 
   return (
