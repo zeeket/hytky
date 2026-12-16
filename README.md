@@ -216,13 +216,3 @@ activate when the release workflow installs the Production recipient secret.
 Releases require
 160 MiB available RAM and 512 MiB free swap. The five-minute disk monitor
 also alerts on low available memory, swap pressure, and new kernel OOM kills.
-
-## TODO
-
-- Allow image submissions to posts and store them in minio (S3).
-- English language option for forum UI.
-- Seed db from JSON if `prisma/eventArchive.json` or `prisma/forumArchive.json` exist.
-- Remotely back up a deployment's database to `prisma/forumBackup.json` with a command.
-- Use src/server/utis/validators
-- Use toasts
-- Calendar integration that updates events page
