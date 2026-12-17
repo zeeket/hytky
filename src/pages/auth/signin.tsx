@@ -43,7 +43,7 @@ const SignInPage: NextPage = () => {
         </p>
       )}
       <button
-        className="bg-telegram-blue my-2 box-border flex items-center space-x-2 rounded-md p-2 text-sm text-white"
+        className="bg-telegram-blue my-2 flex cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-sky-700"
         onClick={() => {
           // Sends the browser to Telegram's OpenID Connect authorization
           // endpoint; the ID token is exchanged and verified server-side.
