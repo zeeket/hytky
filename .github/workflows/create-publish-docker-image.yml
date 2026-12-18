@@ -101,12 +101,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: Production
     steps:
-      - name: Validate opt-in backup settings
+      - name: Require production SSH fingerprint
         env:
-          ENABLED: ${{ vars.BACKUP_ENABLED }}
           FINGERPRINT: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
-        run: |
-          if [ "$ENABLED" = true ]; then test -n "$FINGERPRINT"; fi
+        run: '[[ "$FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]'
 
       - name: Pull and restart updated containers
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
@@ -135,7 +133,15 @@ jobs:
               echo "Refusing deployment: root filesystem is ${disk_used}% full (80% limit)."
               exit 1
             fi
-            curl -fsS --max-time 10 https://hytky.org/api/health
+            if [[ -f /etc/hytky-recovery ]]; then
+              test "$BACKUP_ENABLED" = true
+              test "$(cat /etc/hytky-recovery)" = "$RELEASE_SHA" || {
+                echo "Restore and approve this release per docs/disaster-recovery.md"
+                exit 1
+              }
+            else
+              curl -fsS --max-time 10 https://hytky.org/api/health
+            fi
             sudo git -C /opt/webapp fetch origin main
             sudo git -C /opt/webapp merge-base --is-ancestor "$RELEASE_SHA" origin/main
             sudo git -C /opt/webapp merge-base --is-ancestor HEAD "$RELEASE_SHA"
@@ -164,6 +170,8 @@ jobs:
               exit 1
             fi
             python3 /opt/webapp/ops/deploy.py
+            curl -fsS --retry 30 --retry-all-errors --retry-delay 5 --max-time 10 https://hytky.org/api/health
+            sudo rm -f /etc/hytky-recovery
             curl -fsS --retry 12 --retry-all-errors --retry-delay 3 --max-time 10 \
               -G https://hytky.org/api/trpc/events.getUpcoming --data-urlencode 'input={"json":{"limit":1}}' \
               | python3 -c 'import json,sys; sys.exit("result" not in json.load(sys.stdin))'

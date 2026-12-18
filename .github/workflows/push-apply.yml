@@ -7,6 +7,11 @@ on:
     paths-ignore:
       - '.github/badges/**'
   workflow_dispatch:
+    inputs:
+      recovery:
+        description: 'After reading docs/disaster-recovery.md, type RECOVER to provision a missing server'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -42,6 +47,8 @@ jobs:
 
       - name: Setup Tofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
 
       - name: Init
         run: tofu init
@@ -51,8 +58,9 @@ jobs:
       - name: Validate
         run: tofu validate
 
-      - name: Apply
+      - name: Apply reviewed resource types
         env:
+          RECOVERY: ${{ inputs.recovery }}
           TF_VAR_GITHUB_SERVER_URL: ${{ github.server_url }}
           TF_VAR_GITHUB_REPOSITORY: ${{ github.repository }}
           TF_VAR_do_token: ${{ secrets.DO_PAT }}
@@ -81,9 +89,23 @@ jobs:
           TF_VAR_INTERNAL_API_SECRET: ${{ secrets.INTERNAL_API_SECRET }}
           TF_VAR_deploy_key: ${{ secrets.DEPLOY_PUB_KEY }}
           TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
-        run: tofu apply -input=false -auto-approve
+        run: |
+          set -euo pipefail
+          umask 077
+          plan="$RUNNER_TEMP/production.tfplan"
+          trap 'rm -f "$plan"' EXIT
+          [[ "$TF_VAR_DOMAIN" == hytky.org && -n "$TF_VAR_CERTBOT_EMAIL" ]]
+          if [[ -n "$RECOVERY" ]]; then test "$GITHUB_REF" = refs/heads/main; fi
+          tofu plan -input=false -out="$plan"
+          tofu show -json "$plan" | python3 ../ops/check_apply.py
+          tofu apply -input=false "$plan"
+
+      - name: Hand off new host for console verification and restore
+        if: inputs.recovery == 'RECOVER'
+        run: echo "PostgreSQL-only bootstrap requested. Verify cloud-init, rotate pin and restore per docs/disaster-recovery.md before releasing." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify web access
+        if: inputs.recovery != 'RECOVER'
         run: |
           echo "Checking https://hytky.org/api/health ..."
           for i in $(seq 1 6); do
@@ -97,15 +119,18 @@ jobs:
           echo "Web health check failed after all retries"
           exit 1
 
-      - name: Verify SSH access
+      - name: Require production SSH fingerprint
+        if: inputs.recovery != 'RECOVER'
         env:
-          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
-        run: |
-          echo "$DEPLOY_SSH_PRIVATE_KEY" > /tmp/deploy_key
-          chmod 600 /tmp/deploy_key
-          ssh -i /tmp/deploy_key \
-            -o StrictHostKeyChecking=no \
-            -o ConnectTimeout=15 \
-            dettmann@hytky.org \
-            "echo 'SSH: OK'"
-          rm -f /tmp/deploy_key
+          FINGERPRINT: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
+        run: '[[ "$FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]'
+
+      - name: Verify SSH access
+        if: inputs.recovery != 'RECOVER'
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: hytky.org
+          username: dettmann
+          key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
+          script: echo SSH OK

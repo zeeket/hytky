@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+target=(ssh -T -o StrictHostKeyChecking=yes -i "${1:?}" "${2:?}")
+[[ -f "${IDENTITY:?}" ]] || { echo "Missing offline age identity" >&2; exit 1; }
+"${target[@]}" 'bash /opt/webapp/ops/restore-fresh check'
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+node gcalservice/download-latest.mjs "$tmp/archive"
+# Finish authenticating both envelopes before sending anything to PostgreSQL.
+age -d -i "$IDENTITY" "$tmp/archive" > "$tmp/inner"
+age -d -i "$IDENTITY" "$tmp/inner" > "$tmp/database.dump"
+"${target[@]}" 'bash /opt/webapp/ops/restore-fresh restore' < "$tmp/database.dump"

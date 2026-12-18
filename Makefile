@@ -214,19 +214,30 @@ sync-calendar:
 		(docker compose -f docker/docker-compose.dev.yml exec -T gcalservice curl -X POST http://localhost:3002/sync -H "Content-Type: application/json" || \
 		echo "Failed to trigger sync. Make sure gcalservice is running.")
 
-# Back up the production database to a local .sql.gz file. Usage: 'make backup'.
+# Back up production SQL locally. Use an encrypted disk. The gzip itself is unencrypted.
 backup:
-	@mkdir -p $(BACKUP_DIR)
-	@BACKUP_FILE="$(BACKUP_DIR)/hytky-$$(date +%Y%m%d-%H%M%S).sql.gz"; \
-	echo "Backing up production database..."; \
-	ssh -i $(SSH_KEY) $(PROD_HOST) \
-		"cd /opt/webapp && docker compose --env-file .env -f $(PROD_COMPOSE) exec -T postgres pg_dump -U postgres --clean postgres" \
-		| gzip > "$$BACKUP_FILE" && \
-	echo "Backup saved: $$BACKUP_FILE"
+	@set -euo pipefail; umask 077; \
+	mkdir -p "$(BACKUP_DIR)"; \
+	file="$(BACKUP_DIR)/hytky-$$(date +%Y%m%d-%H%M%S).sql.gz"; \
+	tmp=$$(mktemp "$$file.tmp.XXXXXX"); trap 'rm -f "$$tmp"' EXIT; \
+	ssh -o StrictHostKeyChecking=yes -i "$(SSH_KEY)" $(PROD_HOST) \
+		"cd /opt/webapp && docker compose --env-file .env -f $(PROD_COMPOSE) exec -T postgres pg_dump -U postgres --clean --if-exists postgres" \
+		| gzip > "$$tmp"; \
+	gzip -t "$$tmp"; \
+	ln "$$tmp" "$$file"; echo "Backup saved: $$file"
+
+IDENTITY ?= $(HOME)/.config/hytky-backup/identity.age
+.PHONY: restore-latest
+# Restore the latest encrypted Drive backup to a newly provisioned production host.
+restore-latest: export DRIVE_ID := $(value DRIVE_ID)
+restore-latest: export IDENTITY := $(IDENTITY)
+restore-latest:
+	@bash ops/restore-latest "$(SSH_KEY)" "$(PROD_HOST)"
 
 # Restore a backup to production. Defaults to latest in backups/. Usage: 'make restore' or 'make restore FILE=backups/hytky-20240101-120000.sql.gz'.
 restore:
-	@if [ -z "$(FILE)" ]; then \
+	@set -eo pipefail; \
+	if [ -z "$(FILE)" ]; then \
 		FILE=$$(ls -t $(BACKUP_DIR)/*.sql.gz 2>/dev/null | head -1); \
 		if [ -z "$$FILE" ]; then \
 			echo "No backup files found in $(BACKUP_DIR)/. Run 'make backup' first."; exit 1; \
@@ -237,15 +248,16 @@ restore:
 		echo "Restoring from: $$FILE"; \
 	fi; \
 	echo "WARNING: This will overwrite the production database. Press Ctrl+C to abort, Enter to continue."; \
-	read CONFIRM; \
+	read -r CONFIRM; \
+	gzip -t "$$FILE"; \
 	gunzip -c "$$FILE" | \
-	ssh -i $(SSH_KEY) $(PROD_HOST) \
-		"cd /opt/webapp && docker compose --env-file .env -f $(PROD_COMPOSE) exec -T postgres psql -U postgres postgres" && \
+	ssh -o StrictHostKeyChecking=yes -i "$(SSH_KEY)" $(PROD_HOST) \
+		"cd /opt/webapp && docker compose --env-file .env -f $(PROD_COMPOSE) exec -T postgres psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction -f -" && \
 	echo "Restore complete."
 
 # Show live logs of all containers on production. Usage: 'make logs'.
 logs:
-	ssh -t -i $(SSH_KEY) $(PROD_HOST) "cd /opt/webapp && docker compose --env-file .env -f $(PROD_COMPOSE) logs -f"
+	ssh -t -o StrictHostKeyChecking=yes -i "$(SSH_KEY)" $(PROD_HOST) "cd /opt/webapp && docker compose --env-file .env -f $(PROD_COMPOSE) logs -f"
 
 # Show this help. Usage: 'make help'.
 help:
@@ -257,25 +269,24 @@ help:
 	@grep -E '^#.*' Makefile | sed -e 's/^# //' -e 's/^/  /' -e 's/^/ /'
 
 .PHONY: backup-drive backup-status backup-list backup-restore-local backup-retention test-backup
-IDENTITY ?= $(HOME)/.config/hytky-backup/identity.age
 backup-restore-local: export FILE := $(value FILE)
 backup-restore-local: export IDENTITY := $(IDENTITY)
 
 # Create or retry today's encrypted production backup.
 backup-drive:
-	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py manual'
+	ssh -o StrictHostKeyChecking=yes -i "$(SSH_KEY)" $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py manual'
 
 # Show pending backups and recent verified uploads.
 backup-status:
-	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && systemctl is-active hytky-backup.timer && python3 ../ops/backup.py status'
+	ssh -o StrictHostKeyChecking=yes -i "$(SSH_KEY)" $(PROD_HOST) 'cd /opt/webapp/docker && systemctl is-active hytky-backup.timer && python3 ../ops/backup.py status'
 
 # List encrypted backups visible to the Drive uploader.
 backup-list:
-	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py list'
+	ssh -o StrictHostKeyChecking=yes -i "$(SSH_KEY)" $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py list'
 
 # Review the 30 daily and 12 monthly recovery points without deleting files.
 backup-retention:
-	ssh -i $(SSH_KEY) $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py retention'
+	ssh -o StrictHostKeyChecking=yes -i "$(SSH_KEY)" $(PROD_HOST) 'cd /opt/webapp/docker && python3 ../ops/backup.py retention'
 
 # Restore a downloaded .dump.age archive into an isolated, disposable PostgreSQL.
 backup-restore-local:

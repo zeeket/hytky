@@ -114,10 +114,16 @@ A failed manual run returns an error. Check `journalctl -u hytky-backup.service`
 disk space, Workspace quota and Workspace user access on failure. If the
 host or timer stops running, it cannot send an alert.
 
+A receipt is one line containing the archive filename, Drive file ID and
+SHA-256 checksum. The service uses it to skip completed days and check
+retention. On first installation it rebuilds receipts from Drive, trusting
+the inventory visible at that time. Changes or deletions before that point
+cannot be detected from those receipts. No operator copy is required.
+
 The retention report checks remote inventory against receipts. Missing retained
 copies, unexpected archives and checksum differences stop the report.
 Only a separate Drive manager should move files marked `review` to trash,
-after a successful restore drill. Keep receipts. The production worker has no
+after a successful restore drill. The production worker has no
 deletion operation. There is no automatic deletion. Shared Drive contributors
 can edit files, so retain an independently protected copy for resilience against
 credential compromise.
@@ -125,7 +131,7 @@ credential compromise.
 ## Restore drill
 
 Download the selected binary from the Shared Drive using an authorized recovery
-account. Verify its SHA-256 against an independently saved receipt. Use Docker
+account. Compare its SHA-256 with the Drive listing or an independent receipt if available. Use Docker
 on a trusted machine with enough memory for the restored database. The prompt
 for the same identity passphrase appears twice.
 
@@ -140,8 +146,8 @@ network, host ports or persistent database volume. Follow the printed commands
 to inspect migration history, representative data and constraints, then stop
 the disposable container. Record the archive ID, result and recovery time.
 Repeat quarterly and after credential or format changes. Never use the legacy
-`make restore` for these archives. Production replacement requires a separate
-decision, write freeze, safety copy and validated cutover.
+`make restore` for these archives. Follow the [server replacement checklist](disaster-recovery.md) for
+operator copies, SSH verification, a write freeze and production cutover.
 
 For key rotation, first drain the queue, perform a recovery drill, and preserve
 the old identity until all associated backups expire. Stop the timer and service.

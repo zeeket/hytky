@@ -1,6 +1,20 @@
 name: destroy-infra
 
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'What should be destroyed? Both options delete the production database.'
+        type: choice
+        required: true
+        default: 'Web server only (keep email DNS)'
+        options:
+          - 'Web server only (keep email DNS)'
+          - 'EVERYTHING!'
+      confirmation:
+        description: 'After verifying backups and DNS export, type DESTROY WEB SERVER or DESTROY PRODUCTION AND DNS respectively'
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -13,20 +27,61 @@ jobs:
     defaults:
       run:
         working-directory: 'infrastructure'
+    env:
+      SCOPE: ${{ inputs.scope }}
     steps:
+      - name: Require matching confirmation on main
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          case "$SCOPE" in
+            'Web server only (keep email DNS)') [[ "$CONFIRMATION" == 'DESTROY WEB SERVER' ]] ;;
+            'EVERYTHING!') [[ "$CONFIRMATION" == 'DESTROY PRODUCTION AND DNS' ]] ;;
+            *) exit 1 ;;
+          esac
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Tofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
 
       - name: Init
         run: tofu init
         env:
           TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
 
-      - name: Destroy
-        run: tofu destroy -input=false -auto-approve
+      - name: Verify and apply the selected destroy plan
+        run: |
+          set -euo pipefail
+          umask 077
+          plan="$RUNNER_TEMP/destroy.tfplan"
+          trap 'rm -f "$plan"' EXIT
+          case "$SCOPE" in
+            'Web server only (keep email DNS)')
+              allowed=(
+                digitalocean_droplet.webserver
+                digitalocean_firewall.webserver
+                digitalocean_record.root
+                digitalocean_record.www
+              )
+              tofu plan -destroy -input=false -out="$plan" "${allowed[@]/#/-target=}"
+              # Targeting can include dependencies. Reject any extra changes.
+              tofu show -json "$plan" | jq -e --args '
+                all(.resource_changes[];
+                  .change.actions == ["no-op"] or
+                  (.change.actions == ["delete"] and
+                   (.address as $address | $ARGS.positional | index($address) != null)))
+              ' "${allowed[@]}" >/dev/null
+              ;;
+            'EVERYTHING!') tofu plan -destroy -input=false -out="$plan" ;;
+            *) exit 1 ;;
+          esac
+          tofu apply -input=false "$plan"
         env:
           TF_VAR_GITHUB_SERVER_URL: ${{ github.server_url }}
           TF_VAR_GITHUB_REPOSITORY: ${{ github.repository }}

@@ -49,3 +49,50 @@ result=$(docker exec "$recovered" psql -XAt -U postgres -v ON_ERROR_STOP=1 -c "
  SELECT count(*) FROM pg_constraint WHERE conrelid='events'::regclass AND contype='p';")
 [[ "$result" == $'initial|private-sentinel\n1' ]]
 echo "PostgreSQL backup round trip passed"
+
+# Exercise the fresh-host scripts with local substitutes for Drive and SSH.
+docker exec "$recovered" createdb -U postgres fresh
+mkdir "$tmp/bin"
+export recovered file
+printf 'pending\n' > "$tmp/marker"
+sed -e 's|^cd /opt/webapp/docker|cd "$fixture"|' -e 's|/etc/hytky-recovery|marker|g' ops/restore-fresh > "$tmp/remote"
+cat > "$tmp/bin/node" <<'STUB'
+#!/bin/bash
+cp "$file" "$2"
+STUB
+cat > "$tmp/bin/ssh" <<'STUB'
+#!/bin/bash
+set -eu
+[[ "$*" == *"StrictHostKeyChecking=yes"* ]]
+command=${!#}
+bash "$fixture/remote" "${command##* }"
+STUB
+cat > "$tmp/bin/docker" <<'STUB'
+#!/bin/bash
+set -eu
+case "$6" in
+  ps) echo postgres ;;
+  exec)
+    shift 8
+    cmd=$1
+    shift
+    args=("$@")
+    for i in "${!args[@]}"; do
+      if [[ ${args[$i]} == -d ]]; then args[$((i+1))]=fresh; fi
+    done
+    exec "$real_docker" exec -i "$recovered" "$cmd" "${args[@]}" ;;
+  *) exit 1 ;;
+esac
+STUB
+if ! command -v flock >/dev/null; then
+  printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/flock"
+fi
+chmod +x "$tmp/bin/"*
+(
+  export fixture="$tmp" real_docker="$(command -v docker)" PATH="$tmp/bin:$PATH"
+  make --no-print-directory restore-latest IDENTITY="$tmp/identity"
+  if make --no-print-directory restore-latest IDENTITY="$tmp/identity" > "$tmp/retry" 2>&1; then exit 1; fi
+  grep -q 'Refusing to overwrite' "$tmp/retry"
+)
+[[ $(docker exec "$recovered" psql -XAt -U postgres -d fresh -c 'SELECT title FROM events') == private-sentinel ]]
+echo "Fresh host restore and overwrite refusal passed"

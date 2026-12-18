@@ -69,6 +69,11 @@ jobs:
       - name: Prepare deployment helper
         id: helper
         run: echo "script=$(base64 -w0 ops/deploy.py)" >> "$GITHUB_OUTPUT"
+      - name: Require production SSH fingerprint
+        env:
+          FINGERPRINT: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
+        run: '[[ "$FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]'
+
       - name: Pull and restart updated containers
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
@@ -79,6 +84,7 @@ jobs:
           host: hytky.org
           username: dettmann
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.BACKUP_SSH_FINGERPRINT }}
           script: |
             until curl -sf https://hytky.org/api/health; do sleep 10; done
             cd /opt/webapp/docker

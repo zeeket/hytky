@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd /opt/webapp/docker
+exec 9</etc/hytky-recovery
+flock -n 9
+dc=(docker compose --env-file ../.env -f docker-compose.prod.tls-registry.yml)
+pg=("${dc[@]}" exec -T postgres)
+[[ $(cat /etc/hytky-recovery) == pending ]] || { echo "Recovery is not pending" >&2; exit 1; }
+[[ $("${dc[@]}" ps --services --status running) == postgres ]] || { echo "Expected PostgreSQL alone" >&2; exit 1; }
+tables=$("${pg[@]}" psql -XAt -U postgres -d postgres -v ON_ERROR_STOP=1 -c "
+  SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'" </dev/null)
+[[ $tables == 0 ]] || { echo "Refusing to overwrite an existing database" >&2; exit 1; }
+if [[ ${1:?} == check ]]; then exit 0; fi
+[[ $1 == restore ]]
+"${pg[@]}" pg_restore -U postgres -d postgres --single-transaction --exit-on-error
+echo "Restore complete. Verify the data before approving the release."

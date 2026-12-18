@@ -72,8 +72,29 @@ def configure():
         save(ROOT / "sign.pem", sp.check_output(["openssl", "genpkey", "-algorithm", "Ed25519"]))
     save(ROOT / "verify.pem", sp.check_output(["openssl", "pkey", "-in", ROOT / "sign.pem", "-pubout"]))
     save(ROOT / "credentials.json", credentials)
-    save(previous, json.dumps(dict(drive=drive, recipient=recipient, image=image)).encode())
+    config = dict(drive=drive, recipient=recipient, image=image)
+    if not previous.exists():
+        rebuild_receipts(worker(config))
+    save(previous, json.dumps(config).encode())
     print("Recipient SHA-256", hashlib.sha256((recipient + "\n").encode()).hexdigest())
+
+
+def rebuild_receipts(listing):
+    # A replacement host trusts Drive as its initial baseline.
+    days = {}
+    for row in listing.splitlines():
+        match = re.fullmatch(r"hytky-(\d{4}-\d{2}-\d{2})\.dump\.age [\w-]+ [a-f0-9]{64}", row, re.ASCII)
+        if not match:
+            raise ValueError("Invalid Drive inventory")
+        day = dt.date.fromisoformat(match[1]).isoformat()
+        if day in days or (QUEUE / day).exists():
+            raise ValueError("Ambiguous Drive backup day")
+        days[day] = row
+    for path in DONE.iterdir():
+        if days.get(path.name) != path.read_text().strip():
+            raise ValueError("Existing receipt conflicts with Drive")
+    for day, row in days.items():
+        save(DONE / day, (row + "\n").encode())
 
 
 def envelope_space(size):

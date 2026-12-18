@@ -190,8 +190,10 @@ You should then be able to fetch the latest working image from your GHCR and sim
 ### Provisioning and releases
 
 OpenTofu provisions the DigitalOcean host using the configuration in
-[`infrastructure/`](infrastructure/). Cloud-init configures new hosts and starts
-the registry services. The release workflow reapplies host settings on existing
+[`infrastructure/`](infrastructure/). For a missing production server, follow the
+[disaster recovery checklist](docs/disaster-recovery.md). Fresh TLS hosts
+start only PostgreSQL until an operator verifies SSH, restores the database
+and approves a release commit. The release workflow reapplies host settings on existing
 servers. Push a tag such as `v1.0.0` on a commit from `main` to trigger
 [the production release workflow](.github/workflows/create-publish-docker-image.yml).
 

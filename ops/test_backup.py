@@ -31,7 +31,10 @@ class BackupTests(unittest.TestCase):
 
     @patch("backup.sp.run")
     @patch("backup.sp.check_output", return_value=b"test signing key")
-    def test_configure_with_drive_and_recipient_only(self, output, run):
+    @patch("backup.worker")
+    def test_configure_with_drive_and_recipient_only(self, worker, output, run):
+        row = f"hytky-{self.day}.dump.age file_id " + "a"*64
+        worker.return_value = row
         account = json.dumps(dict(type="authorized_user", client_id="test-client",
                                   client_secret="fixture", refresh_token="fixture")).encode()
         image = "ghcr.io/zeeket/hytky/hytky@sha256:" + "a" * 64
@@ -39,9 +42,22 @@ class BackupTests(unittest.TestCase):
                         BACKUP_DRIVE_ID="drive", BACKUP_AGE_RECIPIENT="age1test",
                         BACKUP_DRIVE_CREDENTIALS=base64.b64encode(account).decode()):
             backup.configure()
+            backup.configure()
+        worker.assert_called_once()
+        self.assertEqual((self.done / self.day).read_text().strip(), row)
         self.assertEqual(json.loads((self.root / "config").read_bytes()),
                          dict(image=image, drive="drive", recipient="age1test"))
         self.assertEqual((self.root / "credentials.json").read_bytes(), account)
+
+    def test_rebuild_refuses_ambiguous_dates_and_pending_uploads(self):
+        row = f"hytky-{self.day}.dump.age file_id " + "a"*64
+        for bad in [row + "\n" + row, row.replace(self.day, "2026-02-30"), row[:-1]]:
+            with self.assertRaises(ValueError):
+                backup.rebuild_receipts(bad)
+        self.pending_item()
+        with self.assertRaises(ValueError):
+            backup.rebuild_receipts(row)
+        self.assertFalse(any(self.done.iterdir()))
 
     @patch("backup.worker")
     @patch("backup.check_space")
