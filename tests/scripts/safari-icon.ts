@@ -82,7 +82,6 @@ try {
     if (!existsSync(db)) return;
     const cache = new DatabaseSync(db, { readOnly: true });
     try {
-      cache.exec('PRAGMA busy_timeout = 2000');
       // On first launch the file can appear before Safari creates its tables.
       if (!cache.prepare('PRAGMA user_version').get()?.user_version) return;
       return cache
@@ -90,6 +89,12 @@ try {
           'SELECT i.url FROM page_url p JOIN icon_info i ON p.uuid = i.uuid WHERE p.url = ?'
         )
         .get(url)?.url;
+    } catch (error) {
+      // Safari can return SQLITE_BUSY during startup. Retry on the next poll
+      // so the loopback server can still answer Safari's pending requests.
+      if (error instanceof Error && 'errcode' in error && error.errcode === 5)
+        return;
+      throw error;
     } finally {
       cache.close();
     }
@@ -99,8 +104,12 @@ try {
   };
   const expectIcon = async (url: string, icon: string) => {
     const expected = origin + icon;
-    await waitUntil(() => savedIcon(url) === expected);
-    assert.equal(savedIcon(url), expected, `Safari icon saved for ${url}`);
+    let actual: ReturnType<typeof savedIcon>;
+    await waitUntil(() => {
+      actual = savedIcon(url);
+      return actual === expected;
+    });
+    assert.equal(actual, expected, `Safari icon saved for ${url}`);
     console.log(url, icon);
   };
 
@@ -111,7 +120,7 @@ try {
   visit('/?icon=48');
   const hytky = '/favicon-48x48.png';
   await expectIcon(origin + '/?icon=48', hytky);
-  assert.equal(savedIcon(origin), origin + '/instagram.png');
+  await expectIcon(origin, '/instagram.png');
   visit('/refresh-icon');
   await expectIcon(origin + '/#refresh-icon', hytky);
   await expectIcon(origin, hytky);
