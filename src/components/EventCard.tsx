@@ -1,4 +1,4 @@
-import { type RouterOutputs } from '~/utils/api';
+import type { RouterOutputs } from '~/utils/api';
 import { formatEventTimeRange, formatTimeUntilEnd } from '~/utils/dateFormat';
 
 const renderLinkedText = (text: string) => {

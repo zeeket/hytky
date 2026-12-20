@@ -15,6 +15,11 @@
 This is a [T3 Stack](https://create.t3.gg/) project bootstrapped with `create-t3-app`.
 The forum login is designed to be exclusive to members of certain Telegram groups. A Telegram user's membership status in the groups is checked with [HYTKYbot](https://github.com/zeeket/HYTKYbot).
 
+## Contributing
+
+Run `make fix` for automatic fixes, `make check` for static checks and `make test` for unit and browser tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, coding conventions and exceptions.
+
 ## Running
 
 ### Requirements

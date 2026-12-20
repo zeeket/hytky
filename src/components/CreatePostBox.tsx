@@ -1,6 +1,7 @@
-import { api } from '~/utils/api';
+import type { NextRouter } from 'next/router';
 import { useState } from 'react';
-import { type NextRouter } from 'next/router';
+
+import { api } from '~/utils/api';
 
 export type CreatePostBoxProps = {
   threadId: number;
@@ -55,4 +56,4 @@ const CreatePostBox = (props: CreatePostBoxProps) => {
   );
 };
 
-export default CreatePostBox;
+export { CreatePostBox };

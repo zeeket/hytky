@@ -1,7 +1,8 @@
 import { TRPCError } from '@trpc/server';
+
 import {
-  createTestCaller,
   createMockSession,
+  createTestCaller,
 } from '../../../unit/helpers/trpc';
 
 /**
@@ -14,7 +15,7 @@ describe('searchRouter', () => {
   const prisma = jestPrisma.client;
 
   // Shared seed helpers
-  async function seedUser(suffix: string) {
+  const seedUser = async (suffix: string) => {
     return prisma.user.create({
       data: {
         id: `search-user-${suffix}`,
@@ -22,14 +23,14 @@ describe('searchRouter', () => {
         email: `search-${suffix}@example.com`,
       },
     });
-  }
+  };
 
-  async function seedCategory(
+  const seedCategory = async (
     name: string,
     parentId: number | null,
     userId: string,
     isArchive = false
-  ) {
+  ) => {
     return prisma.category.create({
       data: {
         name,
@@ -38,19 +39,27 @@ describe('searchRouter', () => {
         isArchive,
       },
     });
-  }
+  };
 
-  async function seedThread(name: string, categoryId: number, userId: string) {
+  const seedThread = async (
+    name: string,
+    categoryId: number,
+    userId: string
+  ) => {
     return prisma.thread.create({
       data: { name, categoryId, authorId: userId },
     });
-  }
+  };
 
-  async function seedPost(content: string, threadId: number, userId: string) {
+  const seedPost = async (
+    content: string,
+    threadId: number,
+    userId: string
+  ) => {
     return prisma.post.create({
       data: { content, threadId, authorId: userId },
     });
-  }
+  };
 
   describe('search', () => {
     it('throws UNAUTHORIZED without session', async () => {

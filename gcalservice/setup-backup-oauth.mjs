@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
+
 import { authorize } from './backup-oauth.mjs';
 
 const repo = 'zeeket/hytky';

@@ -1,15 +1,15 @@
-import { type NextPage } from 'next';
+import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
-import LocaleSelect from '~/components/LocaleSelect';
 import { EventCard } from '~/components/EventCard';
-import fiContent from '~/locales/fi/events.json';
+import { Layout } from '~/components/Layout';
+import { LocaleSelect } from '~/components/LocaleSelect';
 import enContent from '~/locales/en/events.json';
-import Layout from '~/components/Layout';
+import fiContent from '~/locales/fi/events.json';
 import { api } from '~/utils/api';
 
-interface EventsContent {
+type EventsContent = {
   title: string;
   loading: string;
   error: string;
@@ -18,15 +18,11 @@ interface EventsContent {
   location: string;
   happeningNow: string;
   estimatedUntilEnd: string;
-}
-
-const fiContentTyped = fiContent as EventsContent;
-const enContentTyped = enContent as EventsContent;
+};
 
 const EventsPage: NextPage = () => {
   const { locale } = useRouter();
-  const content: EventsContent =
-    locale === 'fi' ? fiContentTyped : enContentTyped;
+  const content: EventsContent = locale === 'fi' ? fiContent : enContent;
 
   const {
     data: events,
@@ -51,7 +47,7 @@ const EventsPage: NextPage = () => {
 
         {error && <p className="text-center text-red-400">{content.error}</p>}
 
-        {events && events.length === 0 && (
+        {events?.length === 0 && (
           <p className="text-center text-gray-400">{content.checkBackSoon}</p>
         )}
 

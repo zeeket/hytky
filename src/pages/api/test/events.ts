@@ -1,4 +1,6 @@
-import { type NextApiRequest, type NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { z } from 'zod';
+
 import { prisma } from '~/server/db';
 
 const TEST_EVENT_PREFIX = '[TEST]';
@@ -7,10 +9,7 @@ const TEST_EVENT_PREFIX = '[TEST]';
  * Test-only API endpoint for managing test events
  * Only available in non-production environments
  */
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
+const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   // Only allow in non-production
   if (process.env.NODE_ENV === 'production') {
     return res.status(404).json({ error: 'Not found' });
@@ -66,7 +65,14 @@ export default async function handler(
       durationHours = 1,
       hoursFromNow = null,
       title = null,
-    } = req.body;
+    } = z
+      .object({
+        daysFromNow: z.number().optional(),
+        durationHours: z.number().optional(),
+        hoursFromNow: z.number().nullish(),
+        title: z.string().nullish(),
+      })
+      .parse(req.body);
 
     const now = new Date();
     let eventDate: Date;
@@ -104,4 +110,6 @@ export default async function handler(
   }
 
   return res.status(405).json({ error: 'Method not allowed' });
-}
+};
+
+export default handler;

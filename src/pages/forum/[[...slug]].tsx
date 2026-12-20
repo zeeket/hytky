@@ -1,46 +1,47 @@
-import { type Thread } from '@prisma/client';
-import type { NextPage } from 'next';
-import Link from 'next/link';
-import { useState } from 'react';
-import { prisma } from '~/server/db';
-import { format } from 'date-fns';
-import { api } from '~/utils/api';
-import CreateCategoryModal from '../../components/CreateCategoryModal';
-import CreateThreadModal from '../../components/CreateThreadModal';
-import { useRouter } from 'next/router';
-import { useSession } from 'next-auth/react';
 import {
-  type CategoryWithChildren,
-  type PostWithAuthor,
-  type ThreadWithPostsAndAuthors,
-} from '~/server/api/types';
-import { ForumPathBar } from '~/components/ForumPathBar';
-import superjson from 'superjson';
-import { AccountDropdown } from '~/components/AccountDropdown';
-import {
-  FolderPlusIcon,
   DocumentPlusIcon,
   DocumentTextIcon,
+  FolderPlusIcon,
 } from '@heroicons/react/24/outline';
-import { ForumRow } from '~/components/ForumRow';
-import CreatePostBox from '~/components/CreatePostBox';
-import { ThreadMenu } from '~/components/ThreadMenu';
-import { SearchBox } from '~/components/SearchBox';
+import type { Thread } from '@prisma/client';
+import { format } from 'date-fns';
+import type { NextPage } from 'next';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { useSession } from 'next-auth/react';
+import { useState } from 'react';
+import superjson from 'superjson';
 
-interface ForumProps {
+import { AccountDropdown } from '~/components/AccountDropdown';
+import { CreatePostBox } from '~/components/CreatePostBox';
+import { ForumPathBar } from '~/components/ForumPathBar';
+import { ForumRow } from '~/components/ForumRow';
+import { SearchBox } from '~/components/SearchBox';
+import { ThreadMenu } from '~/components/ThreadMenu';
+import type {
+  CategoryWithChildren,
+  PostWithAuthor,
+  ThreadWithPostsAndAuthors,
+} from '~/server/api/types';
+import { prisma } from '~/server/db';
+import { api } from '~/utils/api';
+
+import { CreateCategoryModal } from '../../components/CreateCategoryModal';
+import { CreateThreadModal } from '../../components/CreateThreadModal';
+
+type ForumProps = {
   initialCategoryId: number;
   categoriesInPath: string;
   thread: string | null | undefined;
-}
+};
 
 const Forum: NextPage<ForumProps> = (props: ForumProps) => {
   const propsObj: CategoryWithChildren[] = superjson.parse(
     props.categoriesInPath
   );
-  const threadObj: ThreadWithPostsAndAuthors | undefined =
-    props.thread && props.thread !== null
-      ? superjson.parse(props.thread)
-      : undefined;
+  const threadObj: ThreadWithPostsAndAuthors | undefined = props.thread
+    ? superjson.parse(props.thread)
+    : undefined;
   const router = useRouter();
   const { data: session } = useSession();
 
@@ -52,18 +53,18 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
   const currentThreadId = threadObj?.id;
 
   const deleteThreadMutation = api.thread.deleteThread.useMutation({
-    onSuccess: () => {
+    onSuccess: async () => {
       // Navigate back to parent category
       const parentPath = propsObj
         .slice(1)
         .map((cat) => cat.name)
         .join('/');
-      router.push(parentPath ? `/forum/${parentPath}` : '/forum');
+      await router.push(parentPath ? `/forum/${parentPath}` : '/forum');
     },
   });
 
   const moveThreadMutation = api.thread.moveThread.useMutation({
-    onSuccess: (movedThread) => {
+    onSuccess: async (movedThread) => {
       // Navigate to the thread in its new location
       // We need to build the path to the new category
       const targetCategory = allCategoriesWithChildren.find(
@@ -80,7 +81,7 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
           );
         }
         const newPath = `/forum/${pathParts.join('/')}/${threadObj.name}`;
-        router.push(newPath);
+        await router.push(newPath);
       }
     },
   });
@@ -100,10 +101,8 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
     }
   };
 
-  const isThreadAuthor = threadObj && session?.user?.id === threadObj.authorId;
-  // isArchive is added via migration; cast until Prisma client is regenerated
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const isInArchive = propsObj.some((cat) => (cat as any).isArchive === true);
+  const isThreadAuthor = threadObj && session?.user.id === threadObj.authorId;
+  const isInArchive = propsObj.some((cat) => cat.isArchive === true);
 
   const allCategoriesWithChildrenQuery = api.category.getAllCategories.useQuery(
     undefined,
@@ -113,7 +112,7 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
     }
   );
   const allCategoriesWithChildren: CategoryWithChildren[] =
-    allCategoriesWithChildrenQuery.data || [];
+    allCategoriesWithChildrenQuery.data ?? [];
 
   const childrenOfCurrentCategory = allCategoriesWithChildren.filter(
     (category: CategoryWithChildren) =>
@@ -130,7 +129,7 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
         refetchOnWindowFocus: false,
       }
     );
-  const threadsOfCurrentCategory = threadsOfCurrentCategoryQuery.data || [];
+  const threadsOfCurrentCategory = threadsOfCurrentCategoryQuery.data ?? [];
 
   const rowsOfCurrentCategory = [
     ...childrenOfCurrentCategory,
@@ -166,7 +165,7 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
                 threadName={threadObj?.name}
               />
               <ul className="flex min-w-0 flex-col">
-                {currentThreadId && threadObj && (
+                {currentThreadId && (
                   <div>
                     <div className="flex items-center justify-between px-2 pb-8">
                       <div className="flex items-center">
@@ -351,7 +350,7 @@ const getRootCategory = async (): Promise<CategoryWithChildren | null> => {
 export const getServerSideProps = async ({
   query,
 }: {
-  query: { slug: string[] };
+  query: { slug?: string[] };
 }) => {
   if (query.slug) {
     // going to a category or thread
@@ -370,9 +369,9 @@ export const getServerSideProps = async ({
     return {
       props: {
         initialCategoryId:
-          categoriesInPath[categoriesInPath.length - 1]?.id || 1,
+          categoriesInPath[categoriesInPath.length - 1]?.id ?? 1,
         categoriesInPath: superjson.stringify(categoriesInPath),
-        thread: objsFromSlug?.threadWithPosts
+        thread: objsFromSlug.threadWithPosts
           ? superjson.stringify(objsFromSlug.threadWithPosts)
           : null,
       },

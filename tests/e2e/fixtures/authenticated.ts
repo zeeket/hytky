@@ -1,9 +1,9 @@
-import { test as base } from './coverage';
 import {
   createTestSessionToken,
-  getSessionCookieName,
   DEFAULT_TEST_USER,
+  getSessionCookieName,
 } from '../helpers/test-session';
+import { test as base } from './coverage';
 
 /**
  * Authenticated Test Fixture

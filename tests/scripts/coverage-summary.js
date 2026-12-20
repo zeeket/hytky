@@ -27,35 +27,39 @@ const colors = {
 
 /**
  * Get coverage color based on percentage
+ * @param {number} pct
  */
-function getCoverageColor(pct) {
+const getCoverageColor = (pct) => {
   if (pct >= 90) return colors.green;
   if (pct >= 70) return colors.yellow;
   return colors.red;
-}
+};
 
 /**
  * Get coverage emoji based on percentage
+ * @param {number} pct
  */
-function getCoverageEmoji(pct) {
+const getCoverageEmoji = (pct) => {
   if (pct >= 90) return '✅';
   if (pct >= 70) return '⚠️ ';
   return '❌';
-}
+};
 
 /**
  * Format coverage percentage with color
+ * @param {number} pct
  */
-function formatCoverage(pct) {
+const formatCoverage = (pct) => {
   const color = getCoverageColor(pct);
   const emoji = getCoverageEmoji(pct);
   return `${emoji} ${color}${pct.toFixed(2)}%${colors.reset}`;
-}
+};
 
 /**
  * Extract meaningful file type from filename
+ * @param {string} filename
  */
-function getFileNote(filename) {
+const getFileNote = (filename) => {
   if (filename.includes('pages_index')) return 'Main page';
   if (filename.includes('pages__app')) return 'App wrapper';
   if (filename.includes('pages_auth') || filename.includes('signin'))
@@ -73,12 +77,13 @@ function getFileNote(filename) {
   if (filename.includes('telegram') || filename.includes('embed'))
     return 'Telegram widget';
   return 'Bundle';
-}
+};
 
 /**
  * Simplify filename for display
+ * @param {string} filename
  */
-function simplifyFilename(filename) {
+const simplifyFilename = (filename) => {
   // Extract the meaningful part of the filename
   const match = filename.match(/pages_([^_]+)/);
   if (match) {
@@ -93,12 +98,12 @@ function simplifyFilename(filename) {
 
   // Fallback: take first 30 chars
   return filename.substring(0, 30) + (filename.length > 30 ? '...' : '');
-}
+};
 
 /**
  * Main function
  */
-function main() {
+const main = () => {
   // Go up two directories from tests/scripts/ to project root
   const projectRoot = path.join(path.dirname(__dirname), '..');
   const summaryPath = path.join(
@@ -211,6 +216,6 @@ function main() {
     `${colors.cyan}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${colors.reset}`
   );
   console.log('');
-}
+};
 
 main();

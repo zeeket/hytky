@@ -1,4 +1,5 @@
-import { type Session } from 'next-auth';
+import type { Session } from 'next-auth';
+
 import { appRouter } from '~/server/api/root';
 
 /**

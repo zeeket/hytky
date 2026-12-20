@@ -1,23 +1,26 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { generateKeyPairSync, sign, createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import {
   mkdtemp,
-  writeFile,
   readFile,
   rm,
   symlink,
   unlink,
+  writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import test from 'node:test';
+
 import {
-  Encrypter,
   Decrypter,
+  Encrypter,
   generateHybridIdentity,
   identityToRecipient,
 } from 'age-encryption';
-import { processArchive } from '../dist/backup.js';
 
+import { processArchive } from '#backup';
+
+/** @param {Uint8Array} b */
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const name = 'hytky-2026-12-17.dump.age';
 const secret = Buffer.from('PGDMP private production sentinel');
@@ -30,7 +33,8 @@ dec.addIdentity(identity);
 const valid = Buffer.from(await enc.encrypt(secret));
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 
-async function fixture(t, bytes = valid) {
+/** @param {import("node:test").TestContext} t */
+const fixture = async (t, bytes = valid) => {
   const dir = await mkdtemp(tmpdir() + '/drive-test-');
   t.after(() => rm(dir, { recursive: true, force: true }));
   const chunks = [];
@@ -46,19 +50,28 @@ async function fixture(t, bytes = valid) {
     dir + '/pub',
     publicKey.export({ type: 'spki', format: 'pem' })
   );
+  /** @type {{ url: string, opts: RequestInit }[]} */
   const requests = [];
+  /** @type {Buffer[]} */
   const parts = [];
+  /** @type {object | undefined} */
   let remote;
-  async function send(url, opts = {}) {
+  /** @type {Parameters<typeof processArchive>[0]} */
+  const send = async (url, opts = {}) => {
     requests.push({ url, opts });
     if (opts.method === 'POST')
       return new Response(null, {
         headers: { location: 'https://www.googleapis.com/upload/test' },
       });
     if (opts.method === 'PUT') {
+      assert.ok(opts.body instanceof Uint8Array);
       parts.push(Buffer.from(opts.body));
       const body = Buffer.concat(parts);
-      if (!opts.headers['Content-Range'].endsWith('/' + body.length))
+      if (
+        !new Headers(opts.headers)
+          .get('Content-Range')
+          ?.endsWith('/' + body.length)
+      )
         return new Response(null, {
           status: 308,
           headers: { Range: 'bytes=0-' + (body.length - 1) },
@@ -74,20 +87,20 @@ async function fixture(t, bytes = valid) {
       return Response.json(remote);
     }
     return remote ? Response.json(remote) : new Response(null, { status: 404 });
-  }
+  };
   const run = (request = send, key = recipient, fileId = 'file') =>
     processArchive(request, 'drive', key, fileId, dir, dir, dir + '/pub');
   return { dir, run, requests, parts, send };
-}
+};
 
-for (const [label, bytes] of [
+for (const [label, bytes] of /** @type {const} */ ([
   ['signed plaintext', secret],
   [
     'forged magic line',
     Buffer.concat([Buffer.from('age-encryption.org/v1\n'), secret]),
   ],
   ['truncation', valid.subarray(0, 100)],
-]) {
+])) {
   test(
     label +
       ' is rejected before any Drive request, even with trusted signature and matching hashes',
@@ -169,11 +182,14 @@ test('resumable transfer checks remote SHA-256 and refuses mismatches', async (t
   await assert.rejects(
     f.run(async (url, opts) => {
       const response = await f.send(url, opts);
-      if (!opts && response.ok)
+      if (!opts && response.ok) {
+        const metadata = await response.json();
+        assert.ok(metadata && typeof metadata === 'object');
         return Response.json({
-          ...(await response.json()),
+          ...metadata,
           sha256Checksum: '0'.repeat(64),
         });
+      }
       return response;
     }),
     /verification failed/
@@ -208,7 +224,10 @@ test('after a lost response the worker probes the session before retrying', asyn
       throw Error('interrupted');
     }
     if (opts?.method === 'PUT' && !opts.body) {
-      assert.match(opts.headers['Content-Range'], /^bytes [*]\//);
+      assert.match(
+        new Headers(opts.headers).get('Content-Range') ?? '',
+        /^bytes [*]\//
+      );
       probes++;
       return new Response(null, { status: 308 });
     }
@@ -220,7 +239,11 @@ test('after a lost response the worker probes the session before retrying', asyn
 
 test('a second encryptor that silently passes its input through cannot upload', async (t) => {
   const f = await fixture(t);
-  t.mock.method(Encrypter.prototype, 'encrypt', async (input) => input);
+  t.mock.method(
+    Encrypter.prototype,
+    'encrypt',
+    /** @param {Uint8Array} input */ async (input) => input
+  );
   await assert.rejects(f.run(), /Incomplete second envelope/);
   assert.equal(f.requests.length, 0);
 });

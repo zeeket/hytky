@@ -1,5 +1,6 @@
-import { type NextRouter } from 'next/router';
-import { type CategoryWithChildren } from '~/server/api/types';
+import type { NextRouter } from 'next/router';
+
+import type { CategoryWithChildren } from '~/server/api/types';
 
 export const ForumPathBar = (props: ForumPathBarProps) => {
   const handleForumPathBarClick = (pathToThisCategory: string) => {

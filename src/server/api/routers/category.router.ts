@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { createTRPCRouter, protectedProcedure } from '~/server/api/trpc';
+
 import { assertNotArchiveCategory } from './archive-utils';
 
 export const categoryRouter = createTRPCRouter({
@@ -51,7 +52,7 @@ export const categoryRouter = createTRPCRouter({
         data: {
           name: input.name,
           parentCategoryId: input.parentCategoryId,
-          createdById: ctx.session?.user.id,
+          createdById: ctx.session.user.id,
         },
       });
       return newCategory;

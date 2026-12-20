@@ -58,40 +58,53 @@ rmi:
 	docker compose -f docker/docker-compose.dev.yml down --rmi=local
 	rm -rf .next
 
+.PHONY: check fix typecheck lint lintfix prettier prettierfix test test-unit test-e2e
+
+# Run the same static checks as CI.
+check: lint prettier typecheck
+
+# Format after ESLint edits, even when some violations need manual fixes.
+fix:
+	@status=0; $(MAKE) lintfix || status=$$?; $(MAKE) prettierfix || exit $$?; exit $$status
+
+typecheck:
+	pnpm run typecheck
+	npm --prefix gcalservice run typecheck
+
 # Run the linter check. Usage: 'make lint'.
 lint:
-	if command -v pnpm &> /dev/null; then \
-		pnpm exec eslint .; \
+	@if command -v pnpm &> /dev/null; then \
+		pnpm run lint; \
 	else \
 		docker build -t hytky-dev-lint -f docker/Dockerfile.dev . > /dev/null 2>&1; \
-		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpm exec eslint .; \
+		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpm run lint; \
 	fi
 
 # Run the linter and fix errors. Usage: 'make lintfix'.
 lintfix:
 	if command -v pnpm &> /dev/null; then \
-		pnpm exec eslint . --fix; \
+		pnpm run lint --fix; \
 	else \
 		docker build -t hytky-dev-lint -f docker/Dockerfile.dev . > /dev/null 2>&1; \
-		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpm exec eslint . --fix; \
+		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpm run lint --fix; \
 	fi
 
 # Run the code style check. Usage: 'make prettier'.
 prettier:
 	if command -v pnpm &> /dev/null; then \
-		pnpx prettier . --check; \
+		pnpm exec prettier . --check; \
 	else \
 		docker build -t hytky-dev-lint -f docker/Dockerfile.dev . > /dev/null 2>&1; \
-		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpx prettier . --check; \
+		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpm exec prettier . --check; \
 	fi
 
 # Run the code style check and fix errors. Usage: 'make prettierfix'.
 prettierfix:
 	if command -v pnpm &> /dev/null; then \
-		pnpx prettier . --write; \
+		pnpm exec prettier . --write; \
 	else \
 		docker build -t hytky-dev-lint -f docker/Dockerfile.dev . > /dev/null 2>&1; \
-		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpx prettier . --write; \
+		docker run --rm --platform linux/amd64 --env-file .env -v ./:/app -v /app/node_modules/ hytky-dev-lint pnpm exec prettier . --write; \
 	fi
 
 # Run all tests (unit + e2e) with coverage reports. Usage: 'make test'.

@@ -1,44 +1,63 @@
-import { fixupPluginRules } from '@eslint/compat';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { fixupPluginRules } from '@eslint/compat';
 import eslint from '@eslint/js';
-import tseslint from 'typescript-eslint';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
-import jsxA11y from 'eslint-plugin-jsx-a11y';
+import simpleImportSort from 'eslint-plugin-simple-import-sort';
+import tseslint from 'typescript-eslint';
+
+import {
+  dependencyDirectories,
+  generatedDirectories,
+  generatedFiles,
+} from './tests/scripts/lint-ignores.mjs';
 
 const tsconfigRootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default tseslint.config(
-  // Ignore patterns - generated files, coverage, tests, build artifacts
   {
     ignores: [
-      '**/node_modules/**',
-      '**/.pnpm-store/**',
-      '**/.next/**',
-      '**/coverage/**',
-      '**/coverage-jest/**',
-      '**/.nyc_output/**',
-      '**/test-results/**',
-      '**/playwright-report/**',
-      '**/blob-report/**',
-      '**/playwright/.cache/**',
-      '**/build/**',
-      '**/out/**',
-      '**/dist/**',
+      ...[...dependencyDirectories, ...generatedDirectories].map(
+        (directory) => `**/${directory}/**`
+      ),
+      ...generatedFiles,
       '**/*.tsbuildinfo',
-      '**/tests/**/*.spec.ts',
-      '**/tests/**/*.spec.tsx',
-      '**/tests/scripts/**',
-      'src/middleware.js',
-      'next-env.d.ts',
-      'gcalservice/**',
     ],
   },
   // Base ESLint recommended rules
   eslint.configs.recommended,
   // TypeScript ESLint recommended rules
   ...tseslint.configs.recommended,
+  {
+    plugins: { 'simple-import-sort': simpleImportSort },
+    rules: {
+      'prefer-const': 'error',
+      'no-var': 'error',
+      'simple-import-sort/imports': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'TSInterfaceDeclaration:not(TSModuleDeclaration TSInterfaceDeclaration)',
+          message: 'Use a type alias unless augmenting a module.',
+        },
+        {
+          selector: 'FunctionDeclaration[generator=false]',
+          message:
+            'Use a const arrow function instead of a function declaration.',
+        },
+        {
+          // Methods and accessors also contain FunctionExpression nodes.
+          selector:
+            'FunctionExpression[generator=false]:not(MethodDefinition > FunctionExpression, Property[method=true] > FunctionExpression, Property[kind!="init"] > FunctionExpression)',
+          message: 'Use an arrow function instead of a function expression.',
+        },
+      ],
+    },
+  },
   // Configuration for CommonJS files
   {
     files: ['**/*.cjs'],
@@ -46,6 +65,7 @@ export default tseslint.config(
       sourceType: 'commonjs',
       globals: {
         module: 'readonly',
+        console: 'readonly',
         require: 'readonly',
         process: 'readonly',
         __dirname: 'readonly',
@@ -64,6 +84,18 @@ export default tseslint.config(
       globals: {
         process: 'readonly',
         console: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['gcalservice/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        Headers: 'readonly',
+        AbortSignal: 'readonly',
+        Buffer: 'readonly',
+        Response: 'readonly',
+        URL: 'readonly',
       },
     },
   },
@@ -124,6 +156,20 @@ export default tseslint.config(
       },
     },
     rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/no-unnecessary-condition': 'error',
+      '@typescript-eslint/prefer-nullish-coalescing': [
+        'error',
+        { ignorePrimitives: { string: true } },
+      ],
+      '@typescript-eslint/no-import-type-side-effects': 'error',
+      '@typescript-eslint/prefer-optional-chain': 'error',
+
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
@@ -137,13 +183,47 @@ export default tseslint.config(
         },
       ],
       '@typescript-eslint/consistent-type-imports': [
-        'warn',
+        'error',
         {
           prefer: 'type-imports',
-          fixStyle: 'inline-type-imports',
+          fixStyle: 'separate-type-imports',
         },
       ],
       '@typescript-eslint/no-unused-expressions': 'off',
+    },
+  },
+  {
+    files: [
+      'src/**/*.{js,jsx,ts,tsx}',
+      'gcalservice/**/*.{js,mjs,ts,tsx}',
+      'tests/**/*.{js,mjs,ts,tsx}',
+      'prisma/**/*.ts',
+    ],
+    ignores: [
+      'src/pages/**',
+      'src/middleware.*',
+      'tests/unit/__mocks__/**',
+      'tests/scripts/lint-summary.mjs',
+    ],
+    rules: {
+      'no-restricted-exports': [
+        'error',
+        {
+          restrictDefaultExports: {
+            direct: true,
+            named: true,
+            defaultFrom: true,
+            namedFrom: true,
+            namespaceFrom: true,
+          },
+        },
+      ],
+    },
+  },
+  {
+    files: ['gcalservice/**/*.ts'],
+    languageOptions: {
+      parserOptions: { project: './gcalservice/tsconfig.check.json' },
     },
   }
 );

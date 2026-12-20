@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { createTRPCRouter, publicProcedure, internalProcedure } from '../trpc';
+
+import { createTRPCRouter, internalProcedure, publicProcedure } from '../trpc';
 
 const syncEventSchema = z.object({
   calendarId: z.string(),
@@ -14,7 +15,7 @@ const syncEventSchema = z.object({
   status: z.string(),
 });
 
-function upcomingEventsWhere() {
+const upcomingEventsWhere = () => {
   const now = new Date();
   return {
     OR: [
@@ -24,7 +25,7 @@ function upcomingEventsWhere() {
     deletedAt: null,
     status: { in: ['confirmed', 'tentative'] },
   };
-}
+};
 
 export const eventsRouter = createTRPCRouter({
   countUpcoming: publicProcedure.query(({ ctx }) =>

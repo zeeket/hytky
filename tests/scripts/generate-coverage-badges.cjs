@@ -27,14 +27,14 @@ if (!fs.existsSync(BADGES_DIR)) {
 /**
  * @param {number} percentage
  */
-function getCoverageColor(percentage) {
+const getCoverageColor = (percentage) => {
   if (percentage >= 90) return 'brightgreen';
   if (percentage >= 80) return 'green';
   if (percentage >= 70) return 'yellowgreen';
   if (percentage >= 60) return 'yellow';
   if (percentage >= 50) return 'orange';
   return 'red';
-}
+};
 
 /**
  * Create shields.io endpoint JSON
@@ -43,7 +43,7 @@ function getCoverageColor(percentage) {
  * @param {string} label
  * @param {number} percentage
  */
-function createBadge(label, percentage) {
+const createBadge = (label, percentage) => {
   const color = getCoverageColor(percentage);
   return {
     schemaVersion: 1,
@@ -51,12 +51,12 @@ function createBadge(label, percentage) {
     message: `${percentage.toFixed(1)}%`,
     color: color,
   };
-}
+};
 
 /**
  * Extract coverage from Jest report
  */
-function getJestCoverage() {
+const getJestCoverage = () => {
   const jestSummaryPath = path.join(
     process.cwd(),
     'coverage-jest',
@@ -79,12 +79,12 @@ function getJestCoverage() {
     );
     return null;
   }
-}
+};
 
 /**
  * Extract coverage from Playwright report (c8)
  */
-function getPlaywrightCoverage() {
+const getPlaywrightCoverage = () => {
   const playwrightSummaryPath = path.join(
     process.cwd(),
     'coverage',
@@ -107,13 +107,13 @@ function getPlaywrightCoverage() {
     );
     return null;
   }
-}
+};
 
 /**
  * Extract test counts from Jest results
  * @returns {{ passed: number, total: number } | null}
  */
-function getJestTestCounts() {
+const getJestTestCounts = () => {
   const jestResultsPath = path.join(
     process.cwd(),
     'coverage-jest',
@@ -138,13 +138,13 @@ function getJestTestCounts() {
     );
     return null;
   }
-}
+};
 
 /**
  * Extract test counts from Playwright results
  * @returns {{ passed: number, total: number } | null}
  */
-function getPlaywrightTestCounts() {
+const getPlaywrightTestCounts = () => {
   const playwrightResultsPath = path.join(
     process.cwd(),
     'playwright-report',
@@ -176,21 +176,21 @@ function getPlaywrightTestCounts() {
     );
     return null;
   }
-}
+};
 
 /**
  * Get color for test results
  * @param {number} passed
  * @param {number} total
  */
-function getTestColor(passed, total) {
+const getTestColor = (passed, total) => {
   if (total === 0) return 'lightgrey';
   const ratio = passed / total;
   if (ratio === 1) return 'brightgreen';
   if (ratio >= 0.9) return 'green';
   if (ratio >= 0.7) return 'yellow';
   return 'red';
-}
+};
 
 /**
  * Create shields.io endpoint JSON for test counts
@@ -198,7 +198,7 @@ function getTestColor(passed, total) {
  * @param {number} passed
  * @param {number} total
  */
-function createTestBadge(label, passed, total) {
+const createTestBadge = (label, passed, total) => {
   const color = getTestColor(passed, total);
   return {
     schemaVersion: 1,
@@ -206,7 +206,7 @@ function createTestBadge(label, passed, total) {
     message: `${passed}/${total} passing`,
     color: color,
   };
-}
+};
 
 /**
  * Calculate combined coverage (weighted average)
@@ -215,14 +215,14 @@ function createTestBadge(label, passed, total) {
  * @param {number|null} jestPct
  * @param {number|null} playwrightPct
  */
-function getCombinedCoverage(jestPct, playwrightPct) {
+const getCombinedCoverage = (jestPct, playwrightPct) => {
   if (jestPct === null && playwrightPct === null) return null;
   if (jestPct === null) return playwrightPct;
   if (playwrightPct === null) return jestPct;
 
   // Simple average (you could weight these differently if desired)
   return (jestPct + playwrightPct) / 2;
-}
+};
 
 // Main execution
 console.log('Generating coverage and test count badges...\n');

@@ -1,5 +1,5 @@
 import Head from 'next/head';
-import { type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 const Layout = ({
   children,
@@ -27,4 +27,4 @@ const Layout = ({
   );
 };
 
-export default Layout;
+export { Layout };

@@ -13,11 +13,11 @@ import { encode } from 'next-auth/jwt';
  * - Safe for testing only (uses NEXTAUTH_SECRET from env)
  */
 
-export interface TestUser {
+export type TestUser = {
   id: string;
   name: string;
   role: 'admin' | 'active' | 'nakki';
-}
+};
 
 /**
  * Default test user matching the seeded test data
@@ -35,9 +35,9 @@ export const DEFAULT_TEST_USER: TestUser = {
  * The app will accept it as a valid session because it's signed with
  * the same secret and has the correct structure.
  */
-export async function createTestSessionToken(
+export const createTestSessionToken = async (
   user: TestUser = DEFAULT_TEST_USER
-): Promise<string> {
+): Promise<string> => {
   const secret = process.env.NEXTAUTH_SECRET;
 
   if (!secret) {
@@ -61,7 +61,7 @@ export async function createTestSessionToken(
   });
 
   return token;
-}
+};
 
 /**
  * Get the NextAuth session cookie name
@@ -72,10 +72,10 @@ export async function createTestSessionToken(
  *
  * The cookie name is determined by the base URL protocol.
  */
-export function getSessionCookieName(): string {
+export const getSessionCookieName = (): string => {
   const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'https://local.hytky.org';
   const isSecure = baseURL.startsWith('https://');
   return isSecure
     ? '__Secure-next-auth.session-token'
     : 'next-auth.session-token';
-}
+};

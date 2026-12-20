@@ -1,4 +1,5 @@
 import { test as base } from '@playwright/test';
+
 import { CoverageHelper } from '../helpers/coverage';
 
 type CoverageFixture = {

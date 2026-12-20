@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { signIn } from 'next-auth/react';
 
+import { Layout } from '~/components/Layout';
+
 import TelegramIcon from '../../../public/telegram.svg';
-import Layout from '~/components/Layout';
 
 /**
  * NextAuth reports login failures by redirecting back here with an `error`

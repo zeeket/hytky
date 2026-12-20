@@ -6,8 +6,11 @@
  */
 
 import '@testing-library/jest-dom';
-import type * as Prisma from '@prisma/client';
+
+import type * as Util from 'node:util';
+
 import type * as Postgres from '@prisma/adapter-pg';
+import type * as Prisma from '@prisma/client';
 
 // jsdom (the test environment jest-prisma runs on) doesn't implement
 // `setImmediate`, which winston's console transport relies on when tests
@@ -20,7 +23,8 @@ if (typeof global.setImmediate === 'undefined') {
 }
 
 if (typeof jestPrisma !== 'undefined') {
-  const { TextEncoder, TextDecoder } = jest.requireActual('node:util');
+  const { TextEncoder, TextDecoder } =
+    jest.requireActual<typeof Util>('node:util');
   Object.assign(globalThis, { TextEncoder, TextDecoder });
   const { PrismaClient } = jest.requireActual<typeof Prisma>('@prisma/client');
   const { PrismaPg } =

@@ -1,17 +1,18 @@
 import { createHash, verify } from 'node:crypto';
 import {
   constants,
+  type FileHandle,
   open,
   readFile,
   rename,
   unlink,
   writeFile,
-  type FileHandle,
 } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+
 import { Encrypter } from 'age-encryption';
-import { Readable } from 'node:stream';
 import { UserRefreshClient } from 'google-auth-library';
 import { z } from 'zod';
 
@@ -30,7 +31,7 @@ const block = 4 * 1024 * 1024;
 const base = 'https://www.googleapis.com/drive/v3/files';
 const fields = 'id,name,size,sha256Checksum,parents,trashed';
 
-async function chunk(file: FileHandle, archive: Archive, index: number) {
+const chunk = async (file: FileHandle, archive: Archive, index: number) => {
   const start = index * block;
   const bytes = Buffer.alloc(Math.min(block, archive.size - start));
   const result = await file.read(bytes, 0, bytes.length, start);
@@ -40,9 +41,9 @@ async function chunk(file: FileHandle, archive: Archive, index: number) {
   )
     throw Error('Invalid chunk');
   return bytes;
-}
+};
 
-function checkEnvelope(bytes: Buffer) {
+const checkEnvelope = (bytes: Buffer) => {
   const prefix = bytes.subarray(0, 2048).toString('latin1');
   const header =
     /^age-encryption\.org\/v1\n-> (?:mlkem768x25519 [A-Za-z0-9+/]{1494}|X25519 [A-Za-z0-9+/]{43})\n[A-Za-z0-9+/]{43}\n--- [A-Za-z0-9+/]{43}\n/.exec(
@@ -50,14 +51,14 @@ function checkEnvelope(bytes: Buffer) {
     );
   if (!header || bytes.length < header[0].length + 32)
     throw Error('Invalid age envelope');
-}
+};
 
-async function inspect(
+const inspect = async (
   file: FileHandle,
   data: Buffer,
   signature: Buffer,
   key: Buffer
-) {
+) => {
   if (!verify(null, data, key, signature)) throw Error('Invalid signature');
   const archive = manifest.parse(JSON.parse(data.toString()));
   const stat = await file.stat();
@@ -75,22 +76,22 @@ async function inspect(
   }
   if (hash.digest('hex') !== archive.sha256) throw Error('Invalid digest');
   return archive;
-}
+};
 
 type Send = (url: string, options?: RequestInit) => Promise<Response>;
-async function json(response: Response) {
+const json = async (response: Response) => {
   if (!response.ok) throw Error('Drive request failed');
   return response.json();
-}
+};
 
 // Even a correctly signed fake envelope must pass through a second, independent
 // age implementation. Only its output can reach the resumable upload code.
-async function wrap(
+const wrap = async (
   input: FileHandle,
   archive: Archive,
   encrypter: Encrypter,
   output: FileHandle
-) {
+) => {
   async function* verified() {
     for (let i = 0; i < archive.chunks.length; i++)
       yield await chunk(input, archive, i);
@@ -117,16 +118,16 @@ async function wrap(
     chunks.push(createHash('sha256').update(bytes).digest('hex'));
   }
   return { name: archive.name, size, sha256: hash.digest('hex'), chunks };
-}
+};
 
-async function upload(
+const upload = async (
   send: Send,
   drive: string,
   fileId: string,
   file: FileHandle,
   archive: Archive,
   state: string
-) {
+) => {
   const metadata =
     base + '/' + id.parse(fileId) + '?supportsAllDrives=true&fields=' + fields;
   let result = await send(metadata);
@@ -220,17 +221,19 @@ async function upload(
     remote.id !== fileId ||
     remote.name !== archive.name ||
     remote.trashed !== false ||
-    !remote.parents?.includes(drive) ||
+    !remote.parents.includes(drive) ||
     remote.size !== String(archive.size) ||
     remote.sha256Checksum !== archive.sha256
   )
     throw Error('Drive verification failed');
   return archive.sha256;
-}
+};
 
-async function main() {
+const main = async () => {
   const drive = id.parse(process.argv[3]);
-  const credentials = JSON.parse(await readFile('/credentials.json', 'utf8'));
+  const credentials = z
+    .record(z.string(), z.unknown())
+    .parse(JSON.parse(await readFile('/credentials.json', 'utf8')));
   const auth = UserRefreshClient.fromJSON(credentials);
   const send: Send = async (url, options) => {
     const headers = new Headers(options?.headers);
@@ -253,7 +256,7 @@ async function main() {
       q: "trashed=false and '" + drive + "' in parents",
       fields: 'nextPageToken,files(' + fields + ')',
     });
-    do {
+    for (;;) {
       const page = z
         .object({
           nextPageToken: z.string().optional(),
@@ -276,16 +279,16 @@ async function main() {
       }
       if (!page.nextPageToken) break;
       params.set('pageToken', page.nextPageToken);
-    } while (true);
+    }
     return;
   }
   if (process.argv[2] !== 'upload') throw Error('Unexpected operation');
   console.log(
     await processArchive(send, drive, process.argv[4], process.argv[5])
   );
-}
+};
 
-export async function processArchive(
+export const processArchive = async (
   send: Send,
   drive: string,
   recipient: string,
@@ -293,7 +296,7 @@ export async function processArchive(
   queue = '/queue',
   scratch = '/scratch',
   key = '/verify.pem'
-) {
+) => {
   const file = await open(
     queue + '/archive',
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
@@ -333,7 +336,7 @@ export async function processArchive(
   } finally {
     await file.close();
   }
-}
+};
 
 if (
   process.argv[1] &&

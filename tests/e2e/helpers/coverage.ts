@@ -1,7 +1,7 @@
-import { type Page } from '@playwright/test';
-import { writeFileSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import type { Page } from '@playwright/test';
 import { createHash } from 'crypto';
+import { mkdirSync, writeFileSync } from 'fs';
+import { join } from 'path';
 
 const COVERAGE_DIR = join(process.cwd(), '.nyc_output');
 const SOURCES_DIR = join(COVERAGE_DIR, 'sources');
@@ -160,7 +160,7 @@ export class CoverageHelper {
         return {
           scriptId: '0',
           url: localPath,
-          functions: entry.functions || [],
+          functions: entry.functions,
         };
       })
     );

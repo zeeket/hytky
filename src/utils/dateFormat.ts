@@ -1,6 +1,6 @@
 import { parseISO } from 'date-fns';
-import { formatInTimeZone } from 'date-fns-tz';
 import { enUS, fi } from 'date-fns/locale';
+import { formatInTimeZone } from 'date-fns-tz';
 
 export const formatEventDate = (
   dateString: string,

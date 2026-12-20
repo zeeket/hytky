@@ -1,6 +1,7 @@
-import { authOptions } from '~/server/auth';
 import type { Session } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
+
+import { authOptions } from '~/server/auth';
 
 /**
  * User ID Type Consistency Test
@@ -12,8 +13,7 @@ import type { JWT } from 'next-auth/jwt';
  * defines it as String. This causes type mismatches and requires .toString() calls.
  */
 describe('User ID type consistency', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const prismaClient = (global as any).jestPrisma.client;
+  const prismaClient = jestPrisma.client;
 
   describe('session user ID type', () => {
     it('should have session.user.id as string matching database User.id type', async () => {
@@ -34,8 +34,8 @@ describe('User ID type consistency', () => {
       // In the real flow, authorize should return the DB user's string ID
       const mockUser = {
         id: dbUser.id, // This should be a string, not a number
-        name: dbUser.name || '',
-        email: dbUser.email,
+        name: dbUser.name ?? '',
+        email: dbUser.email ?? '',
         emailVerified: null,
         image: '',
         role: 'active' as const,
@@ -47,14 +47,14 @@ describe('User ID type consistency', () => {
         throw new Error('JWT callback not found');
       }
 
-      const token = (await jwtCallback({
+      const token = await jwtCallback({
         token: {} as JWT,
         user: mockUser,
         account: null,
         profile: undefined,
         isNewUser: false,
         trigger: 'signIn',
-      })) as JWT;
+      });
 
       // Verify token.userId is a string (should match database type)
       expect(typeof token.userId).toBe('string');
@@ -70,8 +70,8 @@ describe('User ID type consistency', () => {
         session: {
           user: {
             id: '', // Will be set by callback
-            name: dbUser.name || '',
-            email: dbUser.email || '',
+            name: dbUser.name ?? '',
+            email: dbUser.email ?? '',
             image: '',
             role: 'active',
           },
@@ -119,8 +119,8 @@ describe('User ID type consistency', () => {
       // The authorize function should return the DB user's string ID, not the Telegram number
       const mockUser = {
         id: dbUser.id, // String ID from database, not telegramUserId
-        name: dbUser.name || '',
-        email: dbUser.email,
+        name: dbUser.name ?? '',
+        email: dbUser.email ?? '',
         emailVerified: null,
         image: '',
         role: 'active' as const,
@@ -139,14 +139,14 @@ describe('User ID type consistency', () => {
         throw new Error('Callbacks not found');
       }
 
-      const token = (await jwtCallback({
+      const token = await jwtCallback({
         token: {} as JWT,
         user: mockUser,
         account: null,
         profile: undefined,
         isNewUser: false,
         trigger: 'signIn',
-      })) as JWT;
+      });
 
       const session = (await sessionCallback({
         session: {

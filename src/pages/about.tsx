@@ -1,13 +1,13 @@
-import { type NextPage } from 'next';
+import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
-import fiContent from '~/locales/fi/about.json';
+import { Layout } from '~/components/Layout';
+import { LocaleSelect } from '~/components/LocaleSelect';
 import enContent from '~/locales/en/about.json';
-import LocaleSelect from '~/components/LocaleSelect';
-import Layout from '~/components/Layout';
+import fiContent from '~/locales/fi/about.json';
 
-interface AboutContent {
+type AboutContent = {
   title: string;
   description: string;
   content: string[];
@@ -15,15 +15,11 @@ interface AboutContent {
   address: string;
   doorbell: string;
   backLink: string;
-}
-
-const fiContentTyped = fiContent as AboutContent;
-const enContentTyped = enContent as AboutContent;
+};
 
 const About: NextPage = () => {
   const { locale } = useRouter();
-  const content: AboutContent =
-    locale === 'fi' ? fiContentTyped : enContentTyped;
+  const content: AboutContent = locale === 'fi' ? fiContent : enContent;
   return (
     <Layout title={content.title}>
       <LocaleSelect />

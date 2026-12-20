@@ -1,5 +1,5 @@
 import type { OAuthConfig } from 'next-auth/providers/oauth';
-import type { User } from 'next-auth';
+
 import { authOptions } from '~/server/auth';
 
 /**
@@ -19,7 +19,7 @@ jest.mock('~/server/db', () => ({
   },
 }));
 
-interface TelegramClaims {
+type TelegramClaims = {
   sub: string;
   id?: string;
   name?: string;
@@ -27,7 +27,7 @@ interface TelegramClaims {
   family_name?: string;
   preferred_username?: string;
   picture?: string;
-}
+};
 
 /**
  * Telegram sends two identifiers, and only one of them identifies the account:
@@ -53,12 +53,11 @@ describe('Telegram OIDC provider', () => {
   const mockRoleResponse = (role: string) => {
     global.fetch = jest.fn().mockResolvedValue({
       json: () => Promise.resolve({ role }),
-    }) as unknown as typeof fetch;
+    });
     return global.fetch as jest.MockedFunction<typeof fetch>;
   };
 
-  const getProfile = (claims: TelegramClaims) =>
-    provider.profile(claims, {} as Parameters<typeof provider.profile>[1]);
+  const getProfile = (claims: TelegramClaims) => provider.profile(claims, {});
 
   const originalFetch = global.fetch;
 
@@ -116,14 +115,14 @@ describe('Telegram OIDC provider', () => {
     it('should map the OIDC claims and upsert the user', async () => {
       mockRoleResponse('active');
 
-      const user = (await getProfile(
+      const user = await getProfile(
         claimsFor('123456789', {
           given_name: 'Testi',
           family_name: 'Käyttäjä',
           preferred_username: 'testi',
           picture: 'https://example.com/avatar.jpg',
         })
-      )) as User;
+      );
 
       expect(user).toEqual({
         id: '123456789',
@@ -144,7 +143,7 @@ describe('Telegram OIDC provider', () => {
       const fetchMock = mockRoleResponse('active');
       const claims = claimsFor('365032236', { given_name: 'Emil' });
 
-      const user = (await getProfile(claims)) as User;
+      const user = await getProfile(claims);
 
       // `sub` is scoped to this OAuth client, so HYTKYbot cannot match it
       // against a Telegram group member — the role lookup and the `User` row
@@ -177,9 +176,9 @@ describe('Telegram OIDC provider', () => {
     it('should handle a user without a last name or avatar', async () => {
       mockRoleResponse('admin');
 
-      const user = (await getProfile(
+      const user = await getProfile(
         claimsFor('223456789', { given_name: 'Testi' })
-      )) as User;
+      );
 
       expect(user.name).toBe('Testi');
       expect(user.image).toBe('');
@@ -189,14 +188,14 @@ describe('Telegram OIDC provider', () => {
     it('should handle the empty `family_name` Telegram sends for a one-name account', async () => {
       mockRoleResponse('active');
 
-      const user = (await getProfile(
+      const user = await getProfile(
         claimsFor('623456789', {
           name: 'Emil',
           given_name: 'Emil',
           family_name: '',
           preferred_username: 'zeeket',
         })
-      )) as User;
+      );
 
       expect(user.name).toBe('Emil');
     });
@@ -204,9 +203,9 @@ describe('Telegram OIDC provider', () => {
     it('should fall back to the username when no name claims are sent', async () => {
       mockRoleResponse('active');
 
-      const user = (await getProfile(
+      const user = await getProfile(
         claimsFor('723456789', { preferred_username: 'zeeket' })
-      )) as User;
+      );
 
       expect(user.name).toBe('zeeket');
     });
@@ -217,9 +216,9 @@ describe('Telegram OIDC provider', () => {
       });
       mockRoleResponse('active');
 
-      const user = (await getProfile(
+      const user = await getProfile(
         claimsFor('323456789', { given_name: 'Uusi', family_name: 'Nimi' })
-      )) as User;
+      );
 
       expect(user.id).toBe('323456789');
       const dbUser = await jestPrisma.client.user.findUnique({
@@ -231,9 +230,9 @@ describe('Telegram OIDC provider', () => {
     it('should not create a user row for a nakki member', async () => {
       mockRoleResponse('nakki');
 
-      const user = (await getProfile(
+      const user = await getProfile(
         claimsFor('423456789', { given_name: 'Nakki' })
-      )) as User;
+      );
 
       expect(user.role).toBe('nakki');
       const dbUser = await jestPrisma.client.user.findUnique({

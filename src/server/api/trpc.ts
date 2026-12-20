@@ -14,8 +14,8 @@
  *
  * These allow you to access things when processing a request, like the database, the session, etc.
  */
-import { type CreateNextContextOptions } from '@trpc/server/adapters/next';
-import { type Session } from 'next-auth';
+import type { CreateNextContextOptions } from '@trpc/server/adapters/next';
+import type { Session } from 'next-auth';
 
 import { getServerAuthSession } from '~/server/auth';
 import { prisma } from '~/server/db';
@@ -101,7 +101,7 @@ export const publicProcedure = t.procedure;
 
 /** Reusable middleware that enforces users are logged in before running the procedure. */
 const enforceUserIsAuthed = t.middleware(({ ctx, next }) => {
-  if (!ctx.session || !ctx.session.user) {
+  if (!ctx.session?.user) {
     throw new TRPCError({ code: 'UNAUTHORIZED' });
   }
   return next({
@@ -135,7 +135,7 @@ const enforceInternalServiceAuth = t.middleware(({ ctx, next }) => {
 
   // Get the API secret from the Authorization header
   const rawAuthHeader =
-    ctx.req?.headers?.authorization || ctx.req?.headers?.Authorization;
+    ctx.req?.headers.authorization || ctx.req?.headers.Authorization;
   const authHeader = Array.isArray(rawAuthHeader)
     ? rawAuthHeader[0]
     : rawAuthHeader;

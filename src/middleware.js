@@ -1,14 +1,9 @@
 import { withAuth } from 'next-auth/middleware';
 
-export default withAuth(
-  (req) => {
-    // eslint-disable-line no-unused-vars
+export default withAuth({
+  callbacks: {
+    authorized: ({ token }) => !!token,
   },
-  {
-    callbacks: {
-      authorized: ({ token }) => !!token,
-    },
-  }
-);
+});
 
 export const config = { matcher: ['/forum/:path*'] };

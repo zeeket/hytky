@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { format } from 'node:util';
+
 import { google } from 'googleapis';
 
 test('calendar sync keeps private data out of logs on success and failure', async (t) => {
@@ -14,15 +15,25 @@ test('calendar sync keeps private data out of logs on success and failure', asyn
     INTERNAL_API_SECRET: 'private-auth',
   });
   const { performSync } = await import('../src/sync.ts');
+  /** @type {string[]} */
   const logs = [];
-  for (const method of ['log', 'error', 'warn']) {
-    t.mock.method(console, method, (...args) => logs.push(format(...args)));
+  for (const method of /** @type {const} */ (['log', 'error', 'warn'])) {
+    t.mock.method(
+      console,
+      method,
+      /** @param {unknown[]} args */ (...args) => {
+        logs.push(format(...args));
+      }
+    );
   }
 
   let fail = false;
+  /** @typedef {import('googleapis').calendar_v3.Params$Resource$Events$List} ListParams */
+  /** @type {ListParams[]} */
   const requests = [];
-  t.mock.method(google, 'calendar', () => ({
+  const calendar = () => ({
     events: {
+      /** @param {ListParams} params */
       async list(params) {
         requests.push(params);
         if (fail) throw new Error('private-error');
@@ -43,20 +54,27 @@ test('calendar sync keeps private data out of logs on success and failure', asyn
         };
       },
     },
-  }));
+  });
+  // Only the events.list subset of the Google client is used here.
+  const client = /** @type {{calendar: (version: "v3") => unknown}} */ (google);
+  t.mock.method(client, 'calendar', calendar);
+  /** @type {{syncToken: string, events: {title: string}[]}[]} */
   const posts = [];
-  t.mock.method(globalThis, 'fetch', async (_url, options) => {
-    if (!options.body) {
+  /** @type {typeof fetch} */
+  const mockFetch = async (_url, options) => {
+    if (!options?.body) {
       return Response.json({
         result: { data: { syncToken: 'private-current' } },
       });
     }
+    assert.ok(typeof options.body === 'string');
     posts.push(JSON.parse(options.body)[0].json);
     return Response.json(
       { detail: 'private-response' },
       { status: fail ? 500 : 200 }
     );
-  });
+  };
+  t.mock.method(globalThis, 'fetch', mockFetch);
 
   await performSync();
   assert.equal(requests[0].syncToken, 'private-current');

@@ -1,17 +1,17 @@
-import { type PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import { TRPCError } from '@trpc/server';
 
-export async function assertNotArchiveCategory(
+export const assertNotArchiveCategory = async (
   prisma: PrismaClient,
   categoryId: number
-): Promise<void> {
+): Promise<void> => {
   let currentId: number | null = categoryId;
   while (currentId !== null) {
-    const cat = (await prisma.category.findUnique({
-      where: { id: currentId },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      select: { isArchive: true, parentCategoryId: true } as any,
-    })) as { isArchive: boolean; parentCategoryId: number | null } | null;
+    const cat: { isArchive: boolean; parentCategoryId: number | null } | null =
+      await prisma.category.findUnique({
+        where: { id: currentId },
+        select: { isArchive: true, parentCategoryId: true },
+      });
     if (!cat) return;
     if (cat.isArchive) {
       throw new TRPCError({
@@ -21,4 +21,4 @@ export async function assertNotArchiveCategory(
     }
     currentId = cat.parentCategoryId;
   }
-}
+};

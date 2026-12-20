@@ -1,7 +1,8 @@
 import { z } from 'zod';
+
 import { createTRPCRouter, protectedProcedure } from '~/server/api/trpc';
 
-function extractSnippet(content: string, query: string): string {
+const extractSnippet = (content: string, query: string): string => {
   const MAX = 100;
   const lower = content.toLowerCase();
   const idx = lower.indexOf(query.toLowerCase());
@@ -14,7 +15,7 @@ function extractSnippet(content: string, query: string): string {
     content.slice(start, end) +
     (end < content.length ? '...' : '')
   );
-}
+};
 
 export const searchRouter = createTRPCRouter({
   search: protectedProcedure
@@ -67,7 +68,7 @@ export const searchRouter = createTRPCRouter({
       const catMap = new Map(allCategories.map((c) => [c.id, c]));
 
       // Walk up the parent chain, stopping at root (parentCategoryId === null).
-      function buildSegments(categoryId: number): string[] {
+      const buildSegments = (categoryId: number): string[] => {
         const segments: string[] = [];
         let current = catMap.get(categoryId);
         while (current && current.parentCategoryId !== null) {
@@ -75,10 +76,10 @@ export const searchRouter = createTRPCRouter({
           current = catMap.get(current.parentCategoryId);
         }
         return segments;
-      }
+      };
 
       // True if the category itself or any ancestor is marked isArchive.
-      function isInArchive(categoryId: number): boolean {
+      const isInArchive = (categoryId: number): boolean => {
         let current = catMap.get(categoryId);
         while (current) {
           if (current.isArchive) return true;
@@ -86,7 +87,7 @@ export const searchRouter = createTRPCRouter({
           current = catMap.get(current.parentCategoryId);
         }
         return false;
-      }
+      };
 
       const categoryResults = matchingCategories.map((cat) => ({
         id: cat.id,

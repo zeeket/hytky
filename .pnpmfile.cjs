@@ -1,6 +1,7 @@
 // typescript-eslint needs the compiler API removed from TypeScript 7.
 module.exports = {
   hooks: {
+    /** @param {{ name: string, peerDependencies?: Record<string, string>, dependencies?: Record<string, string> }} pkg */
     readPackage(pkg) {
       if (
         (pkg.name === 'typescript-eslint' ||
