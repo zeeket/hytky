@@ -8,16 +8,6 @@
 
 /** @type {import("next").NextConfig} */
 const config = {
-  // A direct fragment link can reuse an open Safari tab without loading the page.
-  async redirects() {
-    return [
-      {
-        source: '/refresh-icon',
-        destination: '/#refresh-icon',
-        permanent: false,
-      },
-    ];
-  },
   webpack(config) {
     // Grab the existing rule that handles SVG imports
     // @ts-ignore

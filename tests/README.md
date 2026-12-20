@@ -48,25 +48,31 @@ pnpm exec playwright show-report
 
 ### Safari tab icon
 
-If Safari still shows an old icon for `hytky.org`, open
-[the one-time refresh link](https://hytky.org/refresh-icon) in a **new regular
-Safari tab**. Reusing the affected tab can leave the old icon in place. Wait a
-few seconds for the page to load, then reopen `https://hytky.org/`. Visiting
-`/?icon=48` alone gives Safari a separate entry for that address.
+Playwright checks the homepage URL, icon declarations and artwork. Safari can
+still display an old tab icon for the bare address even when a query or fragment
+shows the new icon. The native regression test checks the tab overview itself.
 
-Playwright checks the icon pixels and Back button behavior. To check the saved
-icon in Mobile Safari as well, run this on a Mac with Xcode, the iOS 18.1
-Simulator runtime and a running `make dev` server.
+On a Mac with Xcode, the iOS 27.2 Simulator runtime and a running `make dev`
+server, run the following command.
 
 ```sh
 node --use-system-ca tests/scripts/safari-icon.ts
 ```
 
-The test uses a disposable iPhone simulator and a loopback server. It first
-serves a 48px Instagram icon, then serves the real homepage and assets from
-`https://local.hytky.org` (override with `PLAYWRIGHT_BASE_URL`). It reads the
-simulator's favicon database to verify the query URL, the repair and a fresh
-visit after restarting Safari. The database schema is specific to iOS 18.1.
+The test uses a disposable iPhone 16 and a loopback server. It first serves a
+48px Instagram icon, then serves the homepage and icons from
+`https://local.hytky.org` (override with `PLAYWRIGHT_BASE_URL`) at the same
+address. XCUITest closes the seeded tab and types that address into a fresh
+regular tab. The test compares the visible icon against the H on that visit
+and after restarting Safari. Screenshots are saved under `test-results/safari/`.
+The icon position depends on the simulator model and Safari layout.
+
+To check a release, use the deployed assets in the same test and then have
+Safari type `hytky.org` in another new tab for a direct visit.
+
+```sh
+PLAYWRIGHT_BASE_URL=https://hytky.org node --use-system-ca tests/scripts/safari-icon.ts
+```
 
 ## Test Configuration
 

@@ -10,15 +10,21 @@ test('has title', async ({ page }) => {
   await expect(page).toHaveTitle(/HYTKY/);
 });
 
-const expectHytkyIcon = async (response: APIResponse, size: number) => {
+const expectHytkyIcon = async (
+  response: APIResponse,
+  size: number,
+  format: 'png' | 'svg' = 'png'
+) => {
   await expect(response).toBeOK();
-  expect(response.headers()['content-type']).toContain('image/png');
+  expect(response.headers()['content-type']).toContain(
+    format === 'svg' ? 'image/svg+xml' : 'image/png'
+  );
   const actual = sharp(await response.body());
   expect(await actual.metadata()).toMatchObject({
-    format: 'png',
+    format,
     width: size,
     height: size,
-    hasAlpha: false,
+    ...(format === 'png' && { hasAlpha: false }),
   });
 
   const padding = Math.round(size / 10);
@@ -35,47 +41,28 @@ const expectHytkyIcon = async (response: APIResponse, size: number) => {
     .flatten({ background: 'black' });
   // Allow minor differences in image resampling across platforms.
   const reference = await expected.raw().toBuffer();
-  const pixels = await actual.raw().toBuffer();
+  const pixels = await actual.flatten({ background: 'white' }).raw().toBuffer();
   const error = pixels.reduce(
     (sum, value, i) => sum + Math.abs(value - reference[i]!),
     0
   );
-  expect(error / pixels.length).toBeLessThan(1);
+  expect(error / pixels.length).toBeLessThan(format === 'svg' ? 6 : 1);
 };
 
 test.describe('iPhone site icons', () => {
   const { userAgent, viewport, deviceScaleFactor } = devices['iPhone 15 Pro'];
   test.use({ userAgent, viewport, deviceScaleFactor });
 
-  test('refreshes the saved homepage icon without adding a Back step', async ({
-    page,
-  }) => {
-    await page.goto('/about');
-    const homepage = new URL('/', page.url()).href;
-    const documents: string[] = [];
-    page.on('request', (request) => {
-      if (request.isNavigationRequest())
-        documents.push(new URL(request.url()).pathname);
-    });
-    await page.goto('/refresh-icon');
-    await expect(page).toHaveURL(homepage);
-    expect(documents).toEqual(['/refresh-icon', '/']);
-    await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
-      'href',
-      '/favicon-48x48.png'
-    );
-    await page.goBack();
-    await expect(page).toHaveURL(new URL('/about', homepage).href);
-  });
-
   test('serves the HYTKY H for Safari tabs and the Home Screen', async ({
     page,
   }) => {
     const response = await page.goto('/');
     if (!response) throw new Error('Missing homepage response');
+    expect(response.request().redirectedFrom()).toBeNull();
+    await expect(page).toHaveURL('/');
 
-    // Safari can keep a cached Instagram favicon when offered only a 16px ICO,
-    // an SVG and a 180px touch icon. Check the entire set of tab candidates.
+    // Both the server response and hydrated page must offer the scalable H.
+    // Safari 27 can skip a PNG when an equally sized Instagram icon is cached.
     const { initial, live } = await page.evaluate(
       (html) => {
         const readIcons = (doc: Document) =>
@@ -101,22 +88,20 @@ test.describe('iPhone site icons', () => {
     );
     expect(live).toEqual(initial);
 
-    expect(live).toHaveLength(2);
-    const tab = live.find((link) => link.rel === 'icon');
-    const touch = live.find((link) => link.rel === 'apple-touch-icon');
-    if (!tab || !touch)
-      throw new Error('Expected separate tab and touch icons');
-    expect(tab).toMatchObject({ type: 'image/png', sizes: '48x48' });
-    expect(touch).toMatchObject({
-      sizes: '180x180',
-      href: new URL('/apple-touch-icon.png', page.url()).href,
-    });
-    expect(new URL(tab.href).origin).toBe(new URL(page.url()).origin);
+    const png = new URL('/favicon-48x48.png', page.url()).href;
+    const svg = new URL('/favicon.svg', page.url()).href;
+    const touch = new URL('/apple-touch-icon.png', page.url()).href;
+    expect(live).toMatchObject([
+      { rel: 'icon', type: 'image/png', sizes: '48x48', href: png },
+      { rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: svg },
+      { rel: 'apple-touch-icon', sizes: '180x180', href: touch },
+    ]);
 
     const getIcon = (href: string) =>
       page.request.get(href, { maxRedirects: 0 });
-    await expectHytkyIcon(await getIcon(tab.href), 48);
-    await expectHytkyIcon(await getIcon(touch.href), 180);
+    await expectHytkyIcon(await getIcon(png), 48);
+    await expectHytkyIcon(await getIcon(svg), 48, 'svg');
+    await expectHytkyIcon(await getIcon(touch), 180);
   });
 });
 

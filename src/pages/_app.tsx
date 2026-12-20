@@ -14,13 +14,15 @@ const MyApp: AppType<{ session: Session | null }> = ({
   return (
     <SessionProvider session={session}>
       <Head>
-        {/* Safari's 16pt tab icon on a 3x iPhone is separate from the Home Screen icon. */}
+        {/* Older Safari uses the PNG. Safari 27 can select a scalable icon
+            even when it would keep a stale 48px bitmap for the same URL. */}
         <link
           rel="icon"
           type="image/png"
           sizes="48x48"
           href="/favicon-48x48.png"
         />
+        <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
         <link
           rel="apple-touch-icon"
           sizes="180x180"

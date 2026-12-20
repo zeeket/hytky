@@ -1,0 +1,21 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+   AA01 = { isa=PBXProject; attributes = {LastUpgradeCheck = 1600;}; buildConfigurationList=AA02; compatibilityVersion="Xcode 14.0"; developmentRegion = en; hasScannedForEncodings=0; knownRegions = (en, Base); mainGroup=AA03; productRefGroup=AA04; projectDirPath=""; projectRoot=""; targets=(AA05,); };
+   AA02 = { isa=XCConfigurationList; buildConfigurations=(AA06,); defaultConfigurationIsVisible=0; defaultConfigurationName=Debug; };
+   AA03 = { isa=PBXGroup; children=(AA07,AA04,); sourceTree="<group>"; };
+   AA04 = { isa=PBXGroup; children=(AA08,); name=Products; sourceTree="<group>"; };
+   AA05 = { isa=PBXNativeTarget; buildConfigurationList=AA09; buildPhases=(AA10,); buildRules=(); dependencies=(); name=IconQA; productName=IconQA; productReference=AA08; productType="com.apple.product-type.bundle.ui-testing"; };
+   AA06 = { isa=XCBuildConfiguration; name=Debug; buildSettings={ SDKROOT=iphoneos; IPHONEOS_DEPLOYMENT_TARGET=17.0; SWIFT_VERSION=5.0; ENABLE_TESTABILITY=YES; CLANG_ENABLE_MODULES=YES; SWIFT_OPTIMIZATION_LEVEL="-Onone"; }; };
+   AA07 = { isa=PBXFileReference; lastKnownFileType=sourcecode.swift; path=IconQA.swift; sourceTree="<group>"; };
+   AA08 = { isa=PBXFileReference; explicitFileType=wrapper.cfbundle; includeInIndex=0; path=IconQA.xctest; sourceTree=BUILT_PRODUCTS_DIR; };
+   AA09 = { isa=XCConfigurationList; buildConfigurations=(AA11,); defaultConfigurationIsVisible=0; defaultConfigurationName=Debug; };
+   AA10 = { isa=PBXSourcesBuildPhase; buildActionMask=2147483647; files=(AA12,); runOnlyForDeploymentPostprocessing=0; };
+   AA11 = { isa=XCBuildConfiguration; name=Debug; buildSettings={ PRODUCT_BUNDLE_IDENTIFIER=org.hytky.safari-icon-qa; PRODUCT_NAME="$(TARGET_NAME)"; GENERATE_INFOPLIST_FILE=YES; TARGETED_DEVICE_FAMILY="1,2"; }; };
+   AA12 = { isa=PBXBuildFile; fileRef=AA07; };
+ };
+ rootObject=AA01;
+}
