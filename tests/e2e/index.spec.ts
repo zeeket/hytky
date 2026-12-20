@@ -47,6 +47,27 @@ test.describe('iPhone site icons', () => {
   const { userAgent, viewport, deviceScaleFactor } = devices['iPhone 15 Pro'];
   test.use({ userAgent, viewport, deviceScaleFactor });
 
+  test('refreshes the saved homepage icon without adding a Back step', async ({
+    page,
+  }) => {
+    await page.goto('/about');
+    const homepage = new URL('/', page.url()).href;
+    const documents: string[] = [];
+    page.on('request', (request) => {
+      if (request.isNavigationRequest())
+        documents.push(new URL(request.url()).pathname);
+    });
+    await page.goto('/refresh-icon');
+    await expect(page).toHaveURL(homepage);
+    expect(documents).toEqual(['/refresh-icon', '/']);
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      '/favicon-48x48.png'
+    );
+    await page.goBack();
+    await expect(page).toHaveURL(new URL('/about', homepage).href);
+  });
+
   test('serves the HYTKY H for Safari tabs and the Home Screen', async ({
     page,
   }) => {

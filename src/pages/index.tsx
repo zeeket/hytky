@@ -3,6 +3,7 @@ import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { signIn, signOut, useSession } from 'next-auth/react';
+import { useEffect } from 'react';
 
 import { InfoChannelButton } from '~/components/InfoChannelButton';
 import { Layout } from '~/components/Layout';
@@ -37,8 +38,43 @@ type IndexContent = {
 };
 
 const Home: NextPage = () => {
-  const { locale } = useRouter();
+  const router = useRouter();
+  const { locale } = router;
   const content: IndexContent = locale === 'fi' ? fiContent : enContent;
+
+  useEffect(() => {
+    // Safari can keep a stale tab icon for / even after loading the right one
+    // for /?icon=48. The /refresh-icon redirect gives it a fresh URL. Replacing
+    // just the fragment after icon selection updates the saved icon for /.
+    if (!router.isReady || location.search || location.hash !== '#refresh-icon')
+      return;
+    const refreshUrl = location.href;
+
+    let timer: number | undefined;
+    const schedule = () => {
+      // Safari finishes saving the favicon asynchronously after window.load.
+      timer = window.setTimeout(() => {
+        if (location.href !== refreshUrl) return;
+        router
+          .replace('/', undefined, { shallow: true, scroll: false })
+          .catch((error: unknown) =>
+            console.error('Could not clear icon refresh link', error)
+          );
+      }, 1000);
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+
+    const cancel = () => {
+      window.removeEventListener('load', schedule);
+      window.clearTimeout(timer);
+    };
+    router.events.on('routeChangeStart', cancel);
+    return () => {
+      router.events.off('routeChangeStart', cancel);
+      cancel();
+    };
+  }, [router]);
 
   const hello = api.index.hello.useQuery(
     { locale: locale === 'fi' ? 'fi' : 'en' },

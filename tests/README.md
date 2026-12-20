@@ -46,6 +46,27 @@ pnpm exec playwright test --headed
 pnpm exec playwright show-report
 ```
 
+### Safari tab icon
+
+If Safari still shows an old icon for `hytky.org`, open
+[the one-time refresh link](https://hytky.org/refresh-icon) in Safari.
+Once the address returns to `/`, reopen the homepage. Visiting `/?icon=48`
+alone gives Safari a separate entry and can leave the old one in place.
+
+Playwright checks the icon pixels and Back button behavior. To check the saved
+icon in Mobile Safari as well, run this on a Mac with Xcode, the iOS 18.1
+Simulator runtime and a running `make dev` server.
+
+```sh
+node --use-system-ca tests/scripts/safari-icon.ts
+```
+
+The test uses a disposable iPhone simulator and a loopback server. It first
+serves a 48px Instagram icon, then serves the real homepage and assets from
+`https://local.hytky.org` (override with `PLAYWRIGHT_BASE_URL`). It reads the
+simulator's favicon database to verify the query URL, the repair and a fresh
+visit after restarting Safari. The database schema is specific to iOS 18.1.
+
 ## Test Configuration
 
 Tests run **in parallel** for speed, with proper data isolation:
