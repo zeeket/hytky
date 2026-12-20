@@ -49,9 +49,10 @@ pnpm exec playwright show-report
 ### Safari tab icon
 
 If Safari still shows an old icon for `hytky.org`, open
-[the one-time refresh link](https://hytky.org/refresh-icon) in Safari.
-Once the address returns to `/`, reopen the homepage. Visiting `/?icon=48`
-alone gives Safari a separate entry and can leave the old one in place.
+[the one-time refresh link](https://hytky.org/refresh-icon) in a **new regular
+Safari tab**. Reusing the affected tab can leave the old icon in place. Wait a
+few seconds for the page to load, then reopen `https://hytky.org/`. Visiting
+`/?icon=48` alone gives Safari a separate entry for that address.
 
 Playwright checks the icon pixels and Back button behavior. To check the saved
 icon in Mobile Safari as well, run this on a Mac with Xcode, the iOS 18.1
