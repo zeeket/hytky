@@ -96,7 +96,20 @@ jobs:
           trap 'rm -f "$plan"' EXIT
           [[ "$TF_VAR_DOMAIN" == hytky.org && -n "$TF_VAR_CERTBOT_EMAIL" ]]
           if [[ -n "$RECOVERY" ]]; then test "$GITHUB_REF" = refs/heads/main; fi
-          tofu plan -input=false -out="$plan"
+          plan_status=0
+          tofu plan -input=false -detailed-exitcode -out="$plan" || plan_status=$?
+          case "$plan_status" in
+            0)
+              if [[ -n "$RECOVERY" ]]; then
+                echo "::error::Recovery requested but the plan has no changes."
+                exit 1
+              fi
+              echo "No infrastructure changes. Skipping apply."
+              exit 0
+              ;;
+            2) ;; # Review the changes before applying.
+            *) exit "$plan_status" ;;
+          esac
           tofu show -json "$plan" | python3 ../ops/check_apply.py
           tofu apply -input=false "$plan"
 
