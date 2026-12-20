@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { appRouter } from '~/server/api/root';
+
 import type { NextApiRequest } from 'next';
+
+import { appRouter } from '~/server/api/root';
 
 /**
  * Events Router Unit Tests

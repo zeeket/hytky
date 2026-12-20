@@ -1,26 +1,25 @@
 import { ArrowRightOnRectangleIcon } from '@heroicons/react/24/outline';
-import { type NextPage } from 'next';
+import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { signIn, signOut, useSession } from 'next-auth/react';
 
-import HytkyLogo from '../../public/hytkylogo.svg';
+import { InfoChannelButton } from '~/components/InfoChannelButton';
+import { Layout } from '~/components/Layout';
+import { LocaleSelect } from '~/components/LocaleSelect';
+import { env } from '~/env.mjs';
+import enContent from '~/locales/en/index.json';
+import fiContent from '~/locales/fi/index.json';
+import { api } from '~/utils/api';
+
 import FacebookLogo from '../../public/facebook.svg';
+import HytkyLogo from '../../public/hytkylogo.svg';
 import InstagramLogo from '../../public/instagram.svg';
-import SoundcloudLogo from '../../public/soundcloud.svg';
 import MailIcon from '../../public/mail.svg';
 import Miukumauku from '../../public/miukumauku2.svg';
+import SoundcloudLogo from '../../public/soundcloud.svg';
 
-import { api } from '~/utils/api';
-import { env } from '~/env.mjs';
-
-import LocaleSelect from '~/components/LocaleSelect';
-import fiContent from '~/locales/fi/index.json';
-import enContent from '~/locales/en/index.json';
-import InfoChannelButton from '~/components/InfoChannelButton';
-import Layout from '~/components/Layout';
-
-interface IndexContent {
+type IndexContent = {
   FollowUs: string;
   AskUsingEmail: string;
   JoinInfoChannel: string;
@@ -35,15 +34,11 @@ interface IndexContent {
   LoggedInAs: string;
   GoToForum: string;
   Loading: string;
-}
-
-const fiContentTyped = fiContent as IndexContent;
-const enContentTyped = enContent as IndexContent;
+};
 
 const Home: NextPage = () => {
   const { locale } = useRouter();
-  const content: IndexContent =
-    locale === 'fi' ? fiContentTyped : enContentTyped;
+  const content: IndexContent = locale === 'fi' ? fiContent : enContent;
 
   const hello = api.index.hello.useQuery(
     { locale: locale === 'fi' ? 'fi' : 'en' },
@@ -55,7 +50,7 @@ const Home: NextPage = () => {
     <Layout>
       <div className="container flex flex-col items-center justify-center space-y-3">
         <LocaleSelect style="mt-2" />
-        <HytkyLogo className="scale-90" alt="HYTKY" />
+        <HytkyLogo className="scale-90" role="img" aria-label="HYTKY" />
         <div className="justify-center border-2 border-dotted border-orange-600 text-center">
           <h2 className="text-xs tracking-tight text-white">
             {content.FollowUs}
@@ -66,21 +61,36 @@ const Home: NextPage = () => {
               target="_blank"
               rel="noreferrer"
             >
-              <FacebookLogo width={25} height={25} alt="Facebook" />
+              <FacebookLogo
+                width={25}
+                height={25}
+                role="img"
+                aria-label="Facebook"
+              />
             </a>
             <a
               href="https://www.instagram.com/hytkyry/"
               target="_blank"
               rel="noreferrer"
             >
-              <InstagramLogo width={25} height={25} alt="Instagram" />
+              <InstagramLogo
+                width={25}
+                height={25}
+                role="img"
+                aria-label="Instagram"
+              />
             </a>
             <a
               href="https://www.soundcloud.com/hytkyry"
               target="_blank"
               rel="noreferrer"
             >
-              <SoundcloudLogo width={25} height={25} alt="SoundCloud" />
+              <SoundcloudLogo
+                width={25}
+                height={25}
+                role="img"
+                aria-label="SoundCloud"
+              />
             </a>
           </div>
         </div>
@@ -155,14 +165,13 @@ const AuthShowcase: React.FC = () => {
   const { data: sessionData } = useSession();
 
   const { locale } = useRouter();
-  const content: IndexContent =
-    locale === 'fi' ? fiContentTyped : enContentTyped;
+  const content: IndexContent = locale === 'fi' ? fiContent : enContent;
 
   return (
     <div className="flex flex-col items-center justify-center gap-2 pt-2 pb-6">
       {sessionData && (
         <p className="text-center text-2xl text-white">
-          {content.LoggedInAs} {sessionData.user?.name}
+          {content.LoggedInAs} {sessionData.user.name}
         </p>
       )}
       <div className="flex flex-col items-center gap-2">

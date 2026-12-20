@@ -6,7 +6,7 @@ const prisma = new PrismaClient({
 });
 const rootName = process.env.FORUM_ROOT_NAME || 'Forum Root';
 
-async function main() {
+const main = async () => {
   const isProduction = process.env.NODE_ENV === 'production';
 
   // Create root category
@@ -36,7 +36,7 @@ async function main() {
   if (!isProduction) {
     console.log('   - Test user created (ID: 999999999)');
   }
-}
+};
 
 main()
   .then(async () => {

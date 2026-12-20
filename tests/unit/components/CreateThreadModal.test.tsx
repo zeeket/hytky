@@ -28,15 +28,15 @@ jest.mock('~/utils/api', () => {
   };
 });
 
-import CreateThreadModal from '~/components/CreateThreadModal';
+import { CreateThreadModal } from '~/components/CreateThreadModal';
 
 // Get the mocked module to access the mocks
-const apiModule = jest.requireMock('~/utils/api') as {
+const apiModule = jest.requireMock<{
   __mocks: {
     threadInvalidate: jest.Mock;
     useMutation: jest.Mock;
   };
-};
+}>('~/utils/api');
 
 describe('CreateThreadModal', () => {
   beforeEach(() => {

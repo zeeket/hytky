@@ -1,15 +1,18 @@
-import { type GetServerSidePropsContext } from 'next';
+import type { GetServerSidePropsContext } from 'next';
 import {
+  type DefaultSession,
   getServerSession,
   type NextAuthOptions,
-  type DefaultSession,
 } from 'next-auth';
-import { type OAuthConfig } from 'next-auth/providers/oauth';
+import type { JWT } from 'next-auth/jwt';
+import type { OAuthConfig } from 'next-auth/providers/oauth';
+
 import { env } from '~/env.mjs';
 import { prisma } from '~/server/db';
-import logger from '../utils/logger';
-import { type UserRole } from './api/types';
+
 import { checkUserRole } from '../utils/checkUserRole';
+import { logger } from '../utils/logger';
+import type { UserRole } from './api/types';
 
 /**
  * Module augmentation for `next-auth` types. Allows us to add custom properties to the `session`
@@ -50,7 +53,7 @@ const TELEGRAM_ISSUER = 'https://oauth.telegram.org';
  *
  * @see https://core.telegram.org/bots/telegram-login
  */
-interface TelegramIdTokenClaims {
+type TelegramIdTokenClaims = {
   /**
    * The OIDC subject identifier — *not* the Telegram user ID. Telegram issues
    * a pairwise `sub`, unique to this OAuth client (19 digits, where real
@@ -67,7 +70,7 @@ interface TelegramIdTokenClaims {
   family_name?: string;
   preferred_username?: string;
   picture?: string;
-}
+};
 
 /**
  * The Telegram user ID, which HYTKYbot needs to check group membership and
@@ -204,10 +207,15 @@ export const authOptions: NextAuthOptions = {
       // Default to base URL
       return baseUrl;
     },
-    jwt: ({ token, user }) => {
-      //console.log(`user.id: ${user?.id}`);
+    // NextAuth only supplies user on sign-in, not on subsequent token reads.
+    jwt: ({
+      token,
+      user,
+    }: {
+      token: JWT;
+      user?: { id: string; role: UserRole };
+    }) => {
       if (user) {
-        //console.log(`user keys: ${Object.keys(user)}`)
         token.userId = user.id;
         token.role = user.role;
       }

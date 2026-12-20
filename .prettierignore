@@ -3,3 +3,10 @@ coverage/
 coverage-jest/
 .github/badges/
 .pnpm-store/
+.next/
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+gcalservice/dist/
+next-env.d.ts

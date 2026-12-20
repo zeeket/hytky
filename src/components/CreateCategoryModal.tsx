@@ -1,11 +1,12 @@
-import { api } from '~/utils/api';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
-interface createCategoryModalProps {
+import { api } from '~/utils/api';
+
+type createCategoryModalProps = {
   showCreateCategoryModal: boolean;
   setShowCreateCategoryModal: (showCreateCategoryModal: boolean) => void;
   parentCategory: number;
-}
+};
 
 const CreateCategoryModal = ({
   showCreateCategoryModal,
@@ -193,4 +194,4 @@ const CreateCategoryModal = ({
   );
 };
 
-export default CreateCategoryModal;
+export { CreateCategoryModal };

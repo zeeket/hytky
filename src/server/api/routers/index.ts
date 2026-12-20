@@ -3,16 +3,15 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { z } from 'zod';
 
 import { env } from '~/env.mjs';
-
 import {
   createTRPCRouter,
-  publicProcedure,
   protectedProcedure,
+  publicProcedure,
 } from '~/server/api/trpc';
 
 const timeZone = 'Europe/Helsinki';
 
-function getGreeting(date: Date, locale: 'fi' | 'en') {
+const getGreeting = (date: Date, locale: 'fi' | 'en') => {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
   const day = date.getDate();
@@ -37,7 +36,7 @@ function getGreeting(date: Date, locale: 'fi' | 'en') {
   }
 
   return 'DIY techno culture since 1996.';
-}
+};
 
 export const indexRouter = createTRPCRouter({
   hello: publicProcedure
@@ -53,6 +52,6 @@ export const indexRouter = createTRPCRouter({
     }),
 
   getSecretMessage: protectedProcedure.query(({ ctx }) => {
-    return `(nro ${ctx.session?.user.id}) Sinulla on pääsy foorumille osoitteessa ${env.NEXTAUTH_URL}/forum`;
+    return `(nro ${ctx.session.user.id}) Sinulla on pääsy foorumille osoitteessa ${env.NEXTAUTH_URL}/forum`;
   }),
 });

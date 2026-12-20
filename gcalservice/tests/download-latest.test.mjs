@@ -1,11 +1,13 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
+import test from 'node:test';
+
 import { downloadLatest } from '../download-latest.mjs';
 
+/** @param {string} date */
 const file = (date) => ({
   id: date,
   name: 'hytky-' + date + '.dump.age',
@@ -17,6 +19,7 @@ const latest = file('2026-12-01');
 test('choose by dump date across pages, regardless of upload order', async (t) => {
   const dir = await mkdtemp(tmpdir() + '/drive-');
   t.after(() => rm(dir, { recursive: true, force: true }));
+  /** @type {import("../download-latest.mjs").BackupFiles} */
   const files = {
     list: async ({ pageToken }) => ({
       data: pageToken
@@ -42,7 +45,14 @@ test('refuse empty, ambiguous, incomplete or unverifiable inventory', async () =
     { files: [old, { ...latest, sha256Checksum: null }] },
   ]) {
     await assert.rejects(
-      downloadLatest({ list: async () => ({ data }) }, 'drive', 'unused'),
+      downloadLatest(
+        {
+          list: async () => ({ data }),
+          get: async () => assert.fail('Unexpected download'),
+        },
+        'drive',
+        'unused'
+      ),
       /backup|inventory/
     );
   }

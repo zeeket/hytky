@@ -1,5 +1,6 @@
 import express from 'express';
 import cron from 'node-cron';
+
 import { env } from './config.js';
 import { performSync } from './sync.js';
 
@@ -27,7 +28,7 @@ app.post('/sync', async (_req, res) => {
 /**
  * Wait for the main app to be healthy before performing initial sync
  */
-async function waitForMainApp(): Promise<boolean> {
+const waitForMainApp = async (): Promise<boolean> => {
   const maxAttempts = 30;
   const delayMs = 2000;
 
@@ -66,12 +67,12 @@ async function waitForMainApp(): Promise<boolean> {
     'attempts'
   );
   return false;
-}
+};
 
 /**
  * Perform initial sync with retry logic
  */
-async function performInitialSync(): Promise<void> {
+const performInitialSync = async (): Promise<void> => {
   const isHealthy = await waitForMainApp();
 
   if (!isHealthy) {
@@ -87,21 +88,21 @@ async function performInitialSync(): Promise<void> {
   } catch {
     console.error('[STARTUP] Initial sync failed');
   }
-}
+};
 
 // Start server
 const port = parseInt(env.PORT, 10);
-app.listen(port, async () => {
+app.listen(port, () => {
   console.log('gcalservice started');
 
   // Perform initial sync on startup with health check
-  await performInitialSync();
+  void performInitialSync();
 });
 
 // Schedule periodic sync
 const cronExpression = `*/${env.SYNC_INTERVAL_MINUTES} * * * *`;
 
-const task = cron.schedule(cronExpression, () => {
+cron.schedule(cronExpression, () => {
   const timestamp = new Date().toISOString();
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log(`[CRON] Scheduled sync triggered at ${timestamp}`);
@@ -112,4 +113,3 @@ const task = cron.schedule(cronExpression, () => {
 });
 
 console.log('[CRON] Periodic sync scheduled successfully');
-console.log('[CRON] Task status:', task ? 'active' : 'inactive');

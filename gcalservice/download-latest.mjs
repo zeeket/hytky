@@ -4,12 +4,28 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
+
 import { google } from 'googleapis';
+
 import { authorize } from './backup-oauth.mjs';
 
-export async function downloadLatest(files, driveId, destination) {
+/**
+ * @typedef {import('googleapis').drive_v3.Schema$File} DriveFile
+ * @typedef {object} BackupFiles
+ * @property {(params: import('googleapis').drive_v3.Params$Resource$Files$List) => Promise<{data: import('googleapis').drive_v3.Schema$FileList}>} list
+ * @property {(params: import('googleapis').drive_v3.Params$Resource$Files$Get, options: {responseType: 'stream'}) => Promise<{data: import('node:stream').Readable}>} get
+ */
+
+/**
+ * @param {BackupFiles} files
+ * @param {string} driveId
+ * @param {string} destination
+ */
+export const downloadLatest = async (files, driveId, destination) => {
   if (!/^[\w-]+$/.test(driveId)) throw Error('Invalid Drive ID');
+  /** @type {Map<string, DriveFile>} */
   const days = new Map();
+  /** @type {string | undefined} */
   let pageToken;
   do {
     const { data } = await files.list({
@@ -21,17 +37,20 @@ export async function downloadLatest(files, driveId, destination) {
       q: "trashed=false and '" + driveId + "' in parents",
       fields: 'nextPageToken,incompleteSearch,files(id,name,sha256Checksum)',
     });
-    if (data.incompleteSearch) throw Error('Incomplete Drive inventory');
+    if (data.incompleteSearch || !data.files)
+      throw Error('Incomplete Drive inventory');
     for (const file of data.files) {
-      const day = /^hytky-(\d{4}-\d{2}-\d{2})\.dump\.age$/.exec(file.name)?.[1];
+      const day = /^hytky-(\d{4}-\d{2}-\d{2})\.dump\.age$/.exec(
+        file.name ?? ''
+      )?.[1];
       if (!day) continue;
       if (new Date(day).toISOString().slice(0, 10) !== day || days.has(day))
         throw Error('Invalid or duplicate backup date');
       days.set(day, file);
     }
-    pageToken = data.nextPageToken;
+    pageToken = data.nextPageToken ?? undefined;
   } while (pageToken);
-  const latest = days.get([...days.keys()].sort().at(-1));
+  const latest = days.get([...days.keys()].sort().at(-1) ?? '');
   if (!latest?.id || !latest.sha256Checksum)
     throw Error('No usable latest backup');
   const response = await files.get(
@@ -47,7 +66,7 @@ export async function downloadLatest(files, driveId, destination) {
   if (hash.digest('hex') !== latest.sha256Checksum)
     throw Error('Checksum mismatch');
   console.log('Verified latest Drive backup', latest.name);
-}
+};
 
 if (
   process.argv[1] &&

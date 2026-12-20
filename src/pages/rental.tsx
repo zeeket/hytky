@@ -1,29 +1,28 @@
-import { type NextPage } from 'next';
+import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+
+import { Layout } from '~/components/Layout';
+import { LocaleSelect } from '~/components/LocaleSelect';
+import enContent from '~/locales/en/rental.json';
+import fiContent from '~/locales/fi/rental.json';
 
 import HytkyLogo from '../../public/hytkylogo.svg';
 import Miukumauku from '../../public/miukumauku2.svg';
 
-import Layout from '~/components/Layout';
-import LocaleSelect from '~/components/LocaleSelect';
-
-import fiContent from '~/locales/fi/rental.json';
-import enContent from '~/locales/en/rental.json';
-
-interface RentalItem {
+type RentalItem = {
   name: string;
   price: string;
   description?: string;
   wrapPrice?: boolean;
-}
+};
 
-interface RentalCategory {
+type RentalCategory = {
   heading: string;
   items: RentalItem[];
-}
+};
 
-interface RentalContent {
+type RentalContent = {
   title: string;
   titleSuffix: string;
   intro: string;
@@ -34,20 +33,20 @@ interface RentalContent {
   categories: RentalCategory[];
   cablesNote: string;
   backLink: string;
-}
-
-const fiContentTyped = fiContent as RentalContent;
-const enContentTyped = enContent as RentalContent;
+};
 
 const RentalInfo: NextPage = () => {
   const { locale } = useRouter();
-  const content: RentalContent =
-    locale === 'fi' ? fiContentTyped : enContentTyped;
+  const content: RentalContent = locale === 'fi' ? fiContent : enContent;
   return (
     <Layout title={content.title}>
       <LocaleSelect />
       <h1 className="text-oldschool-orange flex items-center justify-center gap-3 text-center text-5xl font-extrabold tracking-tight sm:text-[5rem]">
-        <HytkyLogo className="h-10 w-auto sm:h-16" alt="HYTKY" />
+        <HytkyLogo
+          className="h-10 w-auto sm:h-16"
+          role="img"
+          aria-label="HYTKY"
+        />
         {content.titleSuffix}
       </h1>
       <p className="p-4 text-center text-2xl text-white">{content.intro}</p>

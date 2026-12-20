@@ -1,5 +1,5 @@
-import { test, expect } from './fixtures/authenticated';
-import { generateUniqueId, createCategory } from './helpers/test-data';
+import { expect, test } from './fixtures/authenticated';
+import { createCategory, generateUniqueId } from './helpers/test-data';
 
 /**
  * Forum Breadcrumb Navigation Regression Tests
@@ -125,7 +125,7 @@ test.describe('Forum Breadcrumb Navigation - Path Construction', () => {
       expect(href).toMatch(/^\/forum\//);
 
       // Should contain exactly i category names
-      const pathParts = href?.split('/').filter(Boolean) || [];
+      const pathParts = href?.split('/').filter(Boolean) ?? [];
       expect(pathParts.length).toBe(i + 1); // 'forum' + i categories
       expect(pathParts[0]).toBe('forum');
     }

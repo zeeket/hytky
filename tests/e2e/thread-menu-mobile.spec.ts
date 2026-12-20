@@ -1,8 +1,8 @@
-import { test, expect } from './fixtures/authenticated';
+import { expect, test } from './fixtures/authenticated';
 import {
-  generateUniqueId,
   createCategory,
   createThread,
+  generateUniqueId,
 } from './helpers/test-data';
 
 /**

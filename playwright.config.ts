@@ -1,5 +1,5 @@
-import { defineConfig, devices } from '@playwright/test';
 import nextEnv from '@next/env';
+import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Load environment variables from .env files the same way Next.js does.

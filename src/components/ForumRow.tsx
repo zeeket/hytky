@@ -1,6 +1,6 @@
-import { type Category, type Thread } from '@prisma/client';
-import { FolderIcon, DocumentTextIcon } from '@heroicons/react/24/outline';
-import { type NextRouter } from 'next/router';
+import { DocumentTextIcon, FolderIcon } from '@heroicons/react/24/outline';
+import type { Category, Thread } from '@prisma/client';
+import type { NextRouter } from 'next/router';
 
 export type ForumRowProps = {
   content: Category | Thread;
@@ -8,7 +8,7 @@ export type ForumRowProps = {
 };
 
 const isCategory = (category: Category | Thread): boolean => {
-  return (category as Category).parentCategoryId !== undefined;
+  return 'parentCategoryId' in category;
 };
 
 export const ForumRow = (props: ForumRowProps) => {

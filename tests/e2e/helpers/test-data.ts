@@ -1,42 +1,42 @@
-import { type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 /**
  * Generate a unique identifier for test data isolation
  * Combines timestamp with random number to prevent collisions across parallel runs
  */
-export function generateUniqueId(): string {
+export const generateUniqueId = (): string => {
   const timestamp = Date.now();
   const random = Math.floor(Math.random() * 10000);
   return `${timestamp}_${random}`;
-}
+};
 
 /**
  * Wait for navigation to complete and verify URL changed
  */
-export async function waitForNavigation(
+export const waitForNavigation = async (
   page: Page,
   expectedUrlPattern: string,
   timeoutMs = 5000
-): Promise<boolean> {
+): Promise<boolean> => {
   try {
     await page.waitForURL(expectedUrlPattern, { timeout: timeoutMs });
     return true;
   } catch {
     return false;
   }
-}
+};
 
 /**
  * Create a category at the current location
  * NOTE: Does not navigate - assumes you're already at the correct parent category
  */
-export async function createCategoryAtCurrentLocation(
+export const createCategoryAtCurrentLocation = async (
   page: Page,
   categoryName: string,
   options: {
     waitForPropagation?: boolean;
   } = {}
-): Promise<void> {
+): Promise<void> => {
   const { waitForPropagation = true } = options;
 
   // Open create modal
@@ -57,37 +57,37 @@ export async function createCategoryAtCurrentLocation(
     // Wait a bit for data to propagate
     await page.waitForTimeout(500);
   }
-}
+};
 
 /**
  * Create a category at a specific path
  * Navigates to the path first, then creates the category
  */
-export async function createCategory(
+export const createCategory = async (
   page: Page,
   categoryName: string,
   parentPath: string = '/forum'
-): Promise<void> {
+): Promise<void> => {
   // Navigate to parent location
   await page.goto(parentPath);
   await page.waitForLoadState('networkidle');
 
   // Create category at this location
   await createCategoryAtCurrentLocation(page, categoryName);
-}
+};
 
 /**
  * Navigate into a category by clicking its link
  * Returns true if navigation succeeded, false otherwise
  */
-export async function navigateIntoCategory(
+export const navigateIntoCategory = async (
   page: Page,
   categoryName: string,
   options: {
     useFirst?: boolean;
     verifyNavigation?: boolean;
   } = {}
-): Promise<boolean> {
+): Promise<boolean> => {
   const { useFirst = false, verifyNavigation = true } = options;
 
   const currentUrl = page.url();
@@ -131,19 +131,19 @@ export async function navigateIntoCategory(
     );
     return false;
   }
-}
+};
 
 /**
  * Create a thread and verify it was created successfully
  */
-export async function createThread(
+export const createThread = async (
   page: Page,
   threadName: string,
   content: string,
   options: {
     verifyCreation?: boolean;
   } = {}
-): Promise<void> {
+): Promise<void> => {
   const { verifyCreation = true } = options;
 
   // Open create modal
@@ -167,19 +167,19 @@ export async function createThread(
     // Wait a bit for data to propagate
     await page.waitForTimeout(500);
   }
-}
+};
 
 /**
  * Navigate to a category via URL and verify it loaded correctly
  */
-export async function navigateToUrl(
+export const navigateToUrl = async (
   page: Page,
   path: string,
   options: {
     waitForContent?: boolean;
     expectedStatus?: number;
   } = {}
-): Promise<{ success: boolean; status?: number }> {
+): Promise<{ success: boolean; status?: number }> => {
   const { waitForContent = true, expectedStatus = 200 } = options;
 
   try {
@@ -213,19 +213,19 @@ export async function navigateToUrl(
     console.error(`[navigateToUrl] Failed to navigate to "${path}":`, error);
     return { success: false };
   }
-}
+};
 
 /**
  * Check if an element exists on the page
  */
-export async function elementExists(
+export const elementExists = async (
   page: Page,
   selector: string,
   options: {
     timeout?: number;
     state?: 'attached' | 'visible';
   } = {}
-): Promise<boolean> {
+): Promise<boolean> => {
   const { timeout = 5000, state = 'visible' } = options;
 
   try {
@@ -234,15 +234,15 @@ export async function elementExists(
   } catch {
     return false;
   }
-}
+};
 
 /**
  * Count elements matching a selector
  */
-export async function countElements(
+export const countElements = async (
   page: Page,
   selector: string
-): Promise<number> {
+): Promise<number> => {
   const elements = await page.locator(selector).all();
   return elements.length;
-}
+};

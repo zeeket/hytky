@@ -1,10 +1,10 @@
-import { createTRPCRouter } from '~/server/api/trpc';
-import { indexRouter } from '~/server/api/routers/index';
 import { categoryRouter } from '~/server/api/routers/category.router';
-import { threadRouter } from '~/server/api/routers/thread.router';
-import { postRouter } from '~/server/api/routers/post.router';
 import { eventsRouter } from '~/server/api/routers/events.router';
+import { indexRouter } from '~/server/api/routers/index';
+import { postRouter } from '~/server/api/routers/post.router';
 import { searchRouter } from '~/server/api/routers/search.router';
+import { threadRouter } from '~/server/api/routers/thread.router';
+import { createTRPCRouter } from '~/server/api/trpc';
 
 /**
  * This is the primary router for your server.

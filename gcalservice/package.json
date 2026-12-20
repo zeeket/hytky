@@ -3,7 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#backup": {
+      "types": "./src/backup.ts",
+      "default": "./dist/backup.js"
+    }
+  },
   "scripts": {
+    "typecheck": "tsc -p tsconfig.check.json",
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",

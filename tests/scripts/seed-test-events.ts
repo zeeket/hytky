@@ -10,7 +10,7 @@ const TEST_EVENT_PREFIX = '[TEST]';
 /**
  * Creates mock events in the database for testing
  */
-export async function seedTestEvents() {
+export const seedTestEvents = async () => {
   const now = new Date();
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -72,12 +72,12 @@ export async function seedTestEvents() {
 
   console.log(`✅ Seeded ${events.length} test events`);
   return events.length;
-}
+};
 
 /**
  * Removes all test events from the database
  */
-export async function cleanTestEvents() {
+export const cleanTestEvents = async () => {
   const result = await prisma.event.deleteMany({
     where: {
       title: {
@@ -88,16 +88,16 @@ export async function cleanTestEvents() {
 
   console.log(`🧹 Cleaned ${result.count} test events`);
   return result.count;
-}
+};
 
 /**
  * CLI interface
  */
-async function main() {
+const main = async () => {
   const command = process.argv[2];
 
   try {
-    switch (command) {
+    switch (command ?? '') {
       case 'seed':
         await seedTestEvents();
         break;
@@ -121,7 +121,7 @@ async function main() {
   } finally {
     await prisma.$disconnect();
   }
-}
+};
 
 // Run if called directly
 if (require.main === module) {

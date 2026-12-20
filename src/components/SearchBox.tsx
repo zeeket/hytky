@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import { api } from '~/utils/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
 import { useDebounce } from '~/hooks/useDebounce';
+import { api } from '~/utils/api';
 
 const MIN_QUERY_LENGTH = 2;
 
-function IconSearch() {
+const IconSearch = () => {
   return (
     <svg
       className="h-4 w-4"
@@ -21,9 +22,9 @@ function IconSearch() {
       <path d="M21 21l-4.35-4.35" />
     </svg>
   );
-}
+};
 
-function IconFolder() {
+const IconFolder = () => {
   return (
     <svg
       className="h-4 w-4 shrink-0"
@@ -38,9 +39,9 @@ function IconFolder() {
       <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
     </svg>
   );
-}
+};
 
-function IconDocument() {
+const IconDocument = () => {
   return (
     <svg
       className="h-4 w-4 shrink-0"
@@ -58,9 +59,9 @@ function IconDocument() {
       <line x1="16" y1="17" x2="8" y2="17" />
     </svg>
   );
-}
+};
 
-export function SearchBox() {
+export const SearchBox = () => {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -249,4 +250,4 @@ export function SearchBox() {
       )}
     </div>
   );
-}
+};

@@ -1,12 +1,13 @@
-import { useState, useRef, useEffect } from 'react';
 import {
   Cog6ToothIcon,
   FolderArrowDownIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
-import { type CategoryWithChildren } from '~/server/api/types';
+import { useEffect, useRef, useState } from 'react';
 
-interface ThreadMenuProps {
+import type { CategoryWithChildren } from '~/server/api/types';
+
+type ThreadMenuProps = {
   threadId: number;
   currentCategoryId: number;
   categories: CategoryWithChildren[];
@@ -14,7 +15,7 @@ interface ThreadMenuProps {
   onMove: (targetCategoryId: number) => void;
   isDeleting: boolean;
   isMoving: boolean;
-}
+};
 
 export const ThreadMenu: React.FC<ThreadMenuProps> = ({
   threadId: _threadId,
@@ -157,7 +158,7 @@ export const ThreadMenu: React.FC<ThreadMenuProps> = ({
               </label>
               <select
                 id="category-select"
-                value={selectedCategoryId || ''}
+                value={selectedCategoryId ?? ''}
                 onChange={(e) => setSelectedCategoryId(Number(e.target.value))}
                 className="w-full rounded-md border border-gray-600 bg-gray-700 px-3 py-2 text-white focus:border-purple-500 focus:outline-none"
                 data-testid="category-select"

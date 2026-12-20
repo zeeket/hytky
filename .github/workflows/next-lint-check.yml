@@ -4,15 +4,11 @@ on:
   push:
     paths-ignore:
       - 'infrastructure/**'
-      - 'docs/**'
-      - '**.md'
-      - '.github/**'
+      - '.github/badges/**'
   pull_request:
     paths-ignore:
       - 'infrastructure/**'
-      - 'docs/**'
-      - '**.md'
-      - '.github/**'
+      - '.github/badges/**'
 
 permissions:
   contents: read
@@ -32,15 +28,10 @@ jobs:
           node-version: lts/*
 
       - name: Install dependencies
-        run: npm install -g pnpm@11 && pnpm install
+        run: npm install -g pnpm@11 && pnpm install --frozen-lockfile
 
-      - name: Run ESLint
-        env:
-          DATABASE_URL: postgres://postgres:examplechangeme@postgres:5432/postgres
-          NEXTAUTH_SECRET: dummy_value
-          NEXTAUTH_URL: http://localhost:80
-          TG_OAUTH_CLIENT_ID: dummy_value
-          TG_OAUTH_CLIENT_SECRET: dummy_value
-          FORUM_ROOT_NAME: dummy_value
-          NEXT_PUBLIC_TG_INFO_CHANNEL: https://google.com
-        run: pnpm exec eslint . --ext .js,.jsx,.ts,.tsx
+      - name: Install calendar service dependencies
+        run: npm ci --prefix gcalservice
+
+      - name: Check types and lint
+        run: make typecheck lint

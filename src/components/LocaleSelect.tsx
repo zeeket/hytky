@@ -1,8 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/router';
-import Link from 'next/link';
 import { LanguageIcon } from '@heroicons/react/24/solid';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
 
 export const LocaleSelect = ({ style = '' }) => {
   const router = useRouter();
@@ -31,5 +31,3 @@ export const LocaleSelect = ({ style = '' }) => {
     </div>
   );
 };
-
-export default LocaleSelect;

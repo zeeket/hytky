@@ -1,42 +1,47 @@
 import type { APIRequestContext } from '@playwright/test';
-import { test, expect } from './fixtures/coverage';
+import { z } from 'zod';
+
+import { expect, test } from './fixtures/coverage';
 
 /**
  * Helper to clean test events via API
  * @param deleteAll - If true, delete ALL events (not just test events)
  */
-async function cleanTestEvents(request: APIRequestContext, deleteAll = false) {
+const cleanTestEvents = async (
+  request: APIRequestContext,
+  deleteAll = false
+) => {
   const url = deleteAll ? '/api/test/events?all=true' : '/api/test/events';
   const response = await request.delete(url);
   return response.json();
-}
+};
 
 /**
  * Helper to soft-delete (hide) all events via API
  * Events are hidden from the UI but not permanently deleted
  */
-async function hideAllEvents(request: APIRequestContext) {
+const hideAllEvents = async (request: APIRequestContext) => {
   const response = await request.patch('/api/test/events');
-  return response.json();
-}
+  return z.object({ hidden: z.number() }).parse(await response.json());
+};
 
 /**
  * Helper to restore all soft-deleted (hidden) events via API
  */
-async function restoreAllEvents(request: APIRequestContext) {
+const restoreAllEvents = async (request: APIRequestContext) => {
   const response = await request.put('/api/test/events');
   return response.json();
-}
+};
 
 /**
  * Helper to create a test event via API
  */
-async function createTestEvent(request: APIRequestContext, options = {}) {
+const createTestEvent = async (request: APIRequestContext, options = {}) => {
   const response = await request.post('/api/test/events', {
     data: options,
   });
   return response.json();
-}
+};
 
 test.describe.serial('Events Page', () => {
   test('should display page title', async ({ page }) => {
@@ -70,10 +75,12 @@ test.describe.serial('Events Page', () => {
 
       // Verify no visible events remain (events with deletedAt: null)
       const verifyResponse = await request.get('/api/test/events');
-      const { events } = await verifyResponse.json();
-      const visibleEvents = events.filter(
-        (e: { deletedAt: string | null }) => e.deletedAt === null
-      );
+      const { events } = z
+        .object({
+          events: z.array(z.object({ deletedAt: z.string().nullable() })),
+        })
+        .parse(await verifyResponse.json());
+      const visibleEvents = events.filter((e) => e.deletedAt === null);
       expect(visibleEvents).toHaveLength(0);
 
       // Use cache-busting param to ensure fresh page load
@@ -83,7 +90,7 @@ test.describe.serial('Events Page', () => {
 
       // Should show empty state message (language-agnostic check)
       // English: "Check back soon" / Finnish: "Tarkista pian uudelleen"
-      const bodyText = (await page.locator('body').textContent()) || '';
+      const bodyText = (await page.locator('body').textContent()) ?? '';
       const hasEmptyMessage =
         bodyText.includes('Check back soon') ||
         bodyText.includes('Tarkista pian uudelleen');
@@ -129,7 +136,7 @@ test.describe.serial('Events Page', () => {
       await expect(page.locator('text=/Tomorrow Event/i')).toBeVisible();
 
       // Should NOT show empty state message
-      const bodyText = (await page.locator('body').textContent()) || '';
+      const bodyText = (await page.locator('body').textContent()) ?? '';
       const hasEmptyMessage =
         bodyText.includes('Check back soon') ||
         bodyText.includes('Tarkista pian uudelleen');
@@ -146,7 +153,7 @@ test.describe.serial('Events Page', () => {
 
       // Should show "Location:" label (language-agnostic)
       // English: "Location:" / Finnish: "Sijainti:" or similar
-      const bodyText = (await page.locator('body').textContent()) || '';
+      const bodyText = (await page.locator('body').textContent()) ?? '';
       const hasLocation =
         bodyText.includes('Location:') || bodyText.includes('Test Location');
       expect(hasLocation).toBeTruthy();
@@ -219,7 +226,7 @@ test.describe.serial('Events Page', () => {
       await expect(page.locator('text=/Sledding Day/i')).toBeVisible();
 
       // Should show "Happening now" (language-agnostic check)
-      const bodyText = (await page.locator('body').textContent()) || '';
+      const bodyText = (await page.locator('body').textContent()) ?? '';
       const hasHappeningNow =
         bodyText.includes('Happening now') ||
         bodyText.includes('Käynnissä nyt');
@@ -254,7 +261,7 @@ test.describe.serial('Events Page', () => {
       await expect(page.locator('text=Käynnissä nyt')).toBeVisible();
 
       // Should show Finnish time until end text
-      const bodyText = (await page.locator('body').textContent()) || '';
+      const bodyText = (await page.locator('body').textContent()) ?? '';
       expect(bodyText).toContain('Arvioitu');
     });
 
@@ -275,7 +282,7 @@ test.describe.serial('Events Page', () => {
       await page.waitForTimeout(3000);
 
       // Should show hours in the time until end
-      const bodyText = (await page.locator('body').textContent()) || '';
+      const bodyText = (await page.locator('body').textContent()) ?? '';
       const hasHours =
         bodyText.includes('hour') ||
         bodyText.includes('tunti') ||

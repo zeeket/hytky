@@ -26,33 +26,35 @@ const colors = {
 /**
  * Group consecutive numbers into ranges
  * [1,2,3,5,6,8] => ["1-3", "5-6", "8"]
+ * @param {number[]} numbers
  */
-function groupIntoRanges(numbers) {
-  if (numbers.length === 0) return [];
-
+const groupIntoRanges = (numbers) => {
   const sorted = [...numbers].sort((a, b) => a - b);
   const ranges = [];
-  let start = sorted[0];
-  let end = sorted[0];
+  const first = sorted.shift();
+  if (first === undefined) return [];
+  let start = first;
+  let end = first;
 
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === end + 1) {
-      end = sorted[i];
+  for (const line of sorted) {
+    if (line === end + 1) {
+      end = line;
     } else {
       ranges.push(start === end ? `${start}` : `${start}-${end}`);
-      start = sorted[i];
-      end = sorted[i];
+      start = line;
+      end = line;
     }
   }
   ranges.push(start === end ? `${start}` : `${start}-${end}`);
 
   return ranges;
-}
+};
 
 /**
  * Parse lcov.info to extract uncovered lines
+ * @param {string} lcovPath
  */
-function parseUncoveredLines(lcovPath) {
+const parseUncoveredLines = (lcovPath) => {
   if (!fs.existsSync(lcovPath)) {
     console.error(
       `${colors.red}✗ lcov.info not found at: ${lcovPath}${colors.reset}`
@@ -83,7 +85,7 @@ function parseUncoveredLines(lcovPath) {
     } else if (line.startsWith('DA:')) {
       // DA:line_number,execution_count
       const match = line.match(/^DA:(\d+),(\d+)/);
-      if (match) {
+      if (match?.[1] && match[2]) {
         const lineNum = parseInt(match[1], 10);
         const execCount = parseInt(match[2], 10);
         if (execCount === 0) {
@@ -103,12 +105,12 @@ function parseUncoveredLines(lcovPath) {
   }
 
   return filesWithUncovered;
-}
+};
 
 /**
  * Main function
  */
-function main() {
+const main = () => {
   const projectRoot = path.join(path.dirname(__dirname), '..');
   const lcovPath = path.join(projectRoot, 'coverage', 'lcov.info');
 
@@ -133,6 +135,6 @@ function main() {
   }
 
   console.log('');
-}
+};
 
 main();

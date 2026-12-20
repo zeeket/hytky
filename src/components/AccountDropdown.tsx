@@ -1,7 +1,7 @@
 import {
-  UserCircleIcon,
-  HomeIcon,
   ArrowRightOnRectangleIcon,
+  HomeIcon,
+  UserCircleIcon,
 } from '@heroicons/react/24/outline';
 import { signOut, useSession } from 'next-auth/react';
 import { useState } from 'react';

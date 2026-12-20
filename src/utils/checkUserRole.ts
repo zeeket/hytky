@@ -1,5 +1,5 @@
-import { type UserRole } from '~/server/api/types';
 import { env } from '~/env.mjs';
+import type { UserRole } from '~/server/api/types';
 
 /** @param id Telegram user ID, as a string (the ID token's `id` claim). */
 export const checkUserRole = async (id: string): Promise<UserRole> => {
@@ -17,7 +17,7 @@ export const checkUserRole = async (id: string): Promise<UserRole> => {
     throw new Error('Problem with hytkybot');
   }
 
-  const role = json.role as UserRole; // Type assertion
+  const role = json.role;
 
   if (role !== 'admin' && role !== 'active' && role !== 'nakki') {
     throw new Error('Invalid user role');

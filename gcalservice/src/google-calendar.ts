@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+
 import { env } from './config.js';
 import type { CalendarEvent, SyncResult } from './types.js';
 
@@ -67,7 +68,7 @@ export const syncEvents = async (syncToken?: string): Promise<SyncResult> => {
         requestParams
       )) as CalendarListResponse;
 
-      const pageEvents = (response.data?.items as CalendarEvent[]) || [];
+      const pageEvents = response.data?.items ?? [];
       allEvents.push(...pageEvents);
 
       console.log(

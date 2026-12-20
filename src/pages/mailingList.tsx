@@ -2,12 +2,12 @@ import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
-import LocaleSelect from '~/components/LocaleSelect';
-import Layout from '~/components/Layout';
-
-import fiContent from '~/locales/fi/mailingList.json';
+import { Layout } from '~/components/Layout';
+import { LocaleSelect } from '~/components/LocaleSelect';
 import enContent from '~/locales/en/mailingList.json';
-interface MailingListContent {
+import fiContent from '~/locales/fi/mailingList.json';
+
+type MailingListContent = {
   title: string;
   joiningTitle: string;
   intro: string;
@@ -17,15 +17,11 @@ interface MailingListContent {
   leavingIntro: string;
   sameAddress: string;
   backLink: string;
-}
-
-const fiContentTyped = fiContent as MailingListContent;
-const enContentTyped = enContent as MailingListContent;
+};
 
 const MailingListPage: NextPage = () => {
   const { locale } = useRouter();
-  const content: MailingListContent =
-    locale === 'fi' ? fiContentTyped : enContentTyped;
+  const content: MailingListContent = locale === 'fi' ? fiContent : enContent;
   return (
     <Layout title={'HYTKY '.concat(content.title)}>
       <LocaleSelect />

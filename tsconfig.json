@@ -21,13 +21,27 @@
     }
   },
   "include": [
-    ".eslintrc.cjs",
+    "svgr.d.ts",
+    ".pnpmfile.cjs",
+    "**/*.js",
+    "**/*.jsx",
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
     "**/*.cjs",
-    "**/*.mjs",
-    "src/env.mjs"
+    "**/*.mjs"
   ],
-  "exclude": ["node_modules", "gcalservice", "prisma/archive-import.mjs"]
+  "exclude": [
+    "node_modules",
+    ".next",
+    ".nyc_output",
+    "blob-report",
+    "coverage",
+    "coverage-jest",
+    "playwright-report",
+    "test-results",
+    ".pnpm-store",
+    "gcalservice",
+    "prisma/archive-import.mjs"
+  ]
 }

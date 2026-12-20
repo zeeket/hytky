@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures/authenticated';
+import { expect, test } from './fixtures/authenticated';
 
 /**
  * Forum Tests

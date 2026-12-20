@@ -1,4 +1,5 @@
 import Link from 'next/link';
+
 import TelegramIcon from '../../public/telegram.svg';
 
 const InfoChannelButton = ({
@@ -23,4 +24,4 @@ const InfoChannelButton = ({
   );
 };
 
-export default InfoChannelButton;
+export { InfoChannelButton };

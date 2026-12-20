@@ -1,10 +1,10 @@
-import { test, expect } from './fixtures/authenticated';
+import { expect, test } from './fixtures/authenticated';
 import {
-  generateUniqueId,
+  countElements,
   createCategory,
   createThread,
+  generateUniqueId,
   navigateToUrl,
-  countElements,
 } from './helpers/test-data';
 
 /**

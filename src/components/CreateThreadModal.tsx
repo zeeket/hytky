@@ -1,11 +1,12 @@
-import { api } from '~/utils/api';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
-interface createThreadModalProps {
+import { api } from '~/utils/api';
+
+type createThreadModalProps = {
   showCreateThreadModal: boolean;
   setShowCreateThreadModal: (showCreateThreadModal: boolean) => void;
   parentCategory: number;
-}
+};
 
 const CreateThreadModal = ({
   showCreateThreadModal,
@@ -25,10 +26,10 @@ const CreateThreadModal = ({
       setErrorMessage(null);
       setShowCreateThreadModal(false);
     },
-    onError: (error) => {
+    onError: (error: { message?: string }) => {
       console.error('Failed to create thread:', error);
       setErrorMessage(
-        error?.message ?? 'Thread creation failed. Please try again.'
+        error.message ?? 'Thread creation failed. Please try again.'
       );
     },
   });
@@ -229,4 +230,4 @@ const CreateThreadModal = ({
   );
 };
 
-export default CreateThreadModal;
+export { CreateThreadModal };

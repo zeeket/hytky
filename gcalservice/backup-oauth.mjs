@@ -1,20 +1,26 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { homedir } from 'node:os';
-import { OAuth2Client } from 'google-auth-library';
+
+import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library';
 
 const scope = 'https://www.googleapis.com/auth/drive.file';
 
-export async function authorize(client_id, client_secret, offline = true) {
+/**
+ * @param {string} client_id
+ * @param {string} client_secret
+ */
+export const authorize = async (client_id, client_secret, offline = true) => {
   const state = randomBytes(32).toString('hex');
   const server = createServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    const redirect = 'http://127.0.0.1:' + server.address().port;
+    const address = server.address();
+    if (!address || typeof address === 'string')
+      throw Error('Missing callback port');
+    const redirect = 'http://127.0.0.1:' + address.port;
     const auth = new OAuth2Client(client_id, client_secret, redirect);
     const { codeVerifier, codeChallenge } =
       await auth.generateCodeVerifierAsync();
@@ -24,11 +30,11 @@ export async function authorize(client_id, client_secret, offline = true) {
       ...(offline
         ? { access_type: 'offline', prompt: 'consent' }
         : { access_type: 'online' }),
-      code_challenge_method: 'S256',
+      code_challenge_method: CodeChallengeMethod.S256,
       code_challenge: codeChallenge,
     });
     server.on('request', (req, res) => {
-      const callback = new URL(req.url, redirect);
+      const callback = new URL(req.url ?? '/', redirect);
       const params = callback.searchParams;
       if (callback.pathname !== '/' || params.get('state') !== state) {
         res.writeHead(400).end('Invalid callback');
@@ -65,4 +71,4 @@ export async function authorize(client_id, client_secret, offline = true) {
     server.close();
     server.closeAllConnections();
   }
-}
+};
