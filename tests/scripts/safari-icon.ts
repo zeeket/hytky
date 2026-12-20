@@ -145,22 +145,27 @@ try {
   };
 
   // On first boot Safari can still be launching after bootstatus succeeds.
-  const hasSeed = () => instagramRequested;
-  for (let attempt = 0; attempt < 4 && !hasSeed(); attempt++) {
-    simctl('openurl', device, home);
-    for (let i = 0; i < 60 && !hasSeed(); i++) await sleep(250);
-  }
-  assert(hasSeed(), 'Safari did not request the seed icon');
+  // Keep the loopback server responsive even if simctl times out on launch.
+  const openHome = async (loaded: () => boolean) => {
+    for (let attempt = 0; attempt < 4 && !loaded(); attempt++) {
+      try {
+        await promisify(execFile)('xcrun', ['simctl', 'openurl', device, home]);
+      } catch (error) {
+        if (attempt === 3 && !loaded()) throw error;
+        console.warn('Waiting for Safari to finish launching');
+      }
+      for (let i = 0; i < 60 && !loaded(); i++) await sleep(250);
+    }
+    assert(loaded(), 'Safari did not load the expected resource');
+  };
+  await openHome(() => instagramRequested);
   await capture('before', 'testShowTabs');
   seed = false;
   await capture('after', 'testNewTab');
   assert(visits.length > 0, 'Safari did not load the homepage');
   simctl('terminate', device, 'com.apple.mobilesafari');
   const previousVisits = visits.length;
-  simctl('openurl', device, home);
-  for (let i = 0; i < 100 && visits.length === previousVisits; i++)
-    await sleep(250);
-  assert(visits.length > previousVisits, 'No homepage request after restart');
+  await openHome(() => visits.length > previousVisits);
   await sleep(2000);
   await capture('restart', 'testShowTabs');
   assert.deepEqual([...new Set(visits)], ['/']);
