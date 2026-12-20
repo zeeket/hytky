@@ -1,19 +1,26 @@
-FROM --platform=linux/amd64 node:lts-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
+FROM --platform=linux/amd64 node:lts-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS base
 
-RUN apk add --no-cache libc6-compat openssl openssl-dev
-
+RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
-# Install pnpm globally
+FROM base AS build
 RUN npm install -g pnpm@11
+COPY pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY docker/dbsync/package.json docker/dbsync/
+# Keep pnpm's relative links inside the directory copied into the runtime.
+RUN pnpm --filter dbsync install --frozen-lockfile --ignore-scripts \
+    --virtual-store-dir=/app/docker/dbsync/node_modules/.pnpm
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
-RUN pnpm install --frozen-lockfile --ignore-scripts
-COPY prisma ./prisma
+WORKDIR /app/docker/dbsync
+COPY prisma/schema.prisma prisma/schema.prisma
 COPY prisma.config.ts ./
+RUN ./node_modules/.bin/prisma generate
 
-# Generate Prisma Client
-RUN pnpm exec prisma generate
+FROM base
+COPY --from=build /app/docker/dbsync ./
+COPY prisma/migrations prisma/migrations
+COPY prisma/seed.ts prisma/seed.ts
 
 ENV NODE_ENV=production
-CMD ["sh", "-ec", "./node_modules/.bin/prisma migrate deploy --schema /app/prisma/schema.prisma && exec node prisma/seed.ts"]
+ENV PATH="/app/node_modules/.bin:${PATH}"
+CMD ["sh", "-ec", "prisma migrate deploy --schema /app/prisma/schema.prisma && exec node prisma/seed.ts"]

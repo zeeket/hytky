@@ -216,6 +216,16 @@ The workflow verifies their digests and Git revisions and expects an existing,
 healthy PostgreSQL instance matching the configured image. Handle database
 image changes separately. Never build the migration runner on the live host.
 
+After health checks pass, the host keeps the deployed app and dbsync images
+and the highest other version with both tags available for rollback. If the
+requested history is unavailable, cleanup skips versioned tags.
+
+For a one-release exception, add the exact tag to `EXCEPTIONS` in
+[`ops/cleanup_images.py`](ops/cleanup_images.py). Counts include the deployed
+images. For `v0.7.14`, `Retention(dbsync=1)` keeps two app images and only
+the new slim migration runner. Pull the matching older dbsync tag from GHCR
+if needed for rollback. Other releases default to two complete pairs.
+
 The deployment compares applied migration checksums with the tagged checkout.
 Pending migrations require a readable custom-format archive in
 `~/hytky-backups/` on the server. Keep these local archives separate from the encrypted

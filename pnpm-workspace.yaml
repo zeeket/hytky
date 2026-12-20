@@ -1,3 +1,6 @@
+packages:
+  - docker/dbsync
+
 allowBuilds:
   '@parcel/watcher': false
   '@prisma/client': true

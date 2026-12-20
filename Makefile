@@ -185,30 +185,30 @@ rmip:
 migrate:
 	docker build -f docker/Dockerfile.dbsync --platform linux/amd64 -t hytky-dbsync .
 	@if [ -t 0 ]; then \
-		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -it hytky-dbsync pnpm exec prisma migrate dev $(if $(NAME),--name $(NAME),); \
+		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -it hytky-dbsync prisma migrate dev $(if $(NAME),--name $(NAME),); \
 	else \
-		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -i hytky-dbsync pnpm exec prisma migrate dev $(if $(NAME),--name $(NAME),); \
+		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -i hytky-dbsync prisma migrate dev $(if $(NAME),--name $(NAME),); \
 	fi
 
 # Reset the dev database and re-apply all migrations. DESTROYS ALL DATA. Usage: 'make migrate-reset'.
 migrate-reset:
 	docker build -f docker/Dockerfile.dbsync --platform linux/amd64 -t hytky-dbsync .
 	@if [ -t 0 ]; then \
-		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -it hytky-dbsync pnpm exec prisma migrate reset; \
+		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -it hytky-dbsync prisma migrate reset; \
 	else \
-		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -i hytky-dbsync pnpm exec prisma migrate reset --force; \
+		docker run --env-file ./.env --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 -i hytky-dbsync prisma migrate reset --force; \
 	fi
 
 # Create a baseline migration. You should probably never use this. Usage: 'make baseline'.
 baseline:
 	mkdir -p prisma/migrations/0_init
 	docker build -f docker/Dockerfile.dbsync --platform linux/amd64 -t hytky-dbsync .
-	docker run --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 --env-file ./.env -it --entrypoint /bin/sh hytky-dbsync -c "pnpx prisma db pull && \
-	pnpx prisma migrate diff \
+	docker run --network docker_default -v $(MYPATH)/prisma:/app/prisma --platform linux/amd64 --env-file ./.env -it --entrypoint /bin/sh hytky-dbsync -c "prisma db pull && \
+	prisma migrate diff \
 	--from-empty \
-	--to-schema-datamodel prisma/schema.prisma \
+	--to-schema prisma/schema.prisma \
 	--script > prisma/migrations/0_init/migration.sql && \
-	pnpx prisma migrate resolve --applied 0_init"
+	prisma migrate resolve --applied 0_init"
 
 # Seed the (production) database. This should only be required after 'make prod'. Usage: 'make seed'.
 seed:

@@ -175,13 +175,7 @@ jobs:
             curl -fsS --retry 12 --retry-all-errors --retry-delay 3 --max-time 10 \
               -G https://hytky.org/api/trpc/events.getUpcoming --data-urlencode 'input={"json":{"limit":1}}' \
               | python3 -c 'import json,sys; sys.exit("result" not in json.load(sys.stdin))'
-            # Keep current and two previous releases. Remove tags individually, never volumes.
-            for prefix in '' dbsync-; do
-              docker image ls "$image" --format '{{.Tag}}' | grep -E "^${prefix}v[0-9]+[.][0-9]+[.][0-9]+$" | sort -Vr | tail -n +4 |
-                while read -r tag; do
-                  if [ "$tag" != "$prefix$RELEASE_TAG" ]; then docker image rm "$image:$tag"; fi
-                done
-            done
+            python3 /opt/webapp/ops/cleanup_images.py "$image"
             docker image prune -f
             docker builder prune -af --keep-storage 2GB
             sudo journalctl --vacuum-size=300M
