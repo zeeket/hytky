@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+
 import { expect, test } from './fixtures/coverage';
 
 test('has title', async ({ page }) => {
@@ -5,6 +7,39 @@ test('has title', async ({ page }) => {
 
   // Expect a title "to contain" a substring.
   await expect(page).toHaveTitle(/HYTKY/);
+});
+
+test('advertises the HYTKY H as the Apple touch icon', async ({ page }) => {
+  await page.goto('/');
+  const icon = page.locator('head link[rel="apple-touch-icon"]');
+  await expect(icon).toHaveAttribute('href', '/apple-touch-icon.png');
+  await expect(icon).toHaveAttribute('sizes', '180x180');
+  await expect(
+    page.locator('head link[rel="icon"][type="image/png"]')
+  ).toHaveAttribute('href', '/apple-touch-icon.png');
+
+  const response = await page.request.get('/apple-touch-icon.png');
+  await expect(response).toBeOK();
+  expect(response.headers()['content-type']).toContain('image/png');
+  const actual = sharp(await response.body());
+  expect(await actual.metadata()).toMatchObject({
+    width: 180,
+    height: 180,
+    hasAlpha: false,
+  });
+
+  const expected = sharp('public/icon-512.png')
+    .resize(144, 144, { fit: 'contain', background: 'black' })
+    .extend({ top: 18, bottom: 18, left: 18, right: 18, background: 'black' })
+    .flatten({ background: 'black' });
+  // Allow minor differences in image resampling across platforms.
+  const reference = await expected.raw().toBuffer();
+  const pixels = await actual.raw().toBuffer();
+  const error = pixels.reduce(
+    (sum, value, i) => sum + Math.abs(value - reference[i]!),
+    0
+  );
+  expect(error / pixels.length).toBeLessThan(1);
 });
 
 test('has theme-color meta tag matching page background', async ({ page }) => {
