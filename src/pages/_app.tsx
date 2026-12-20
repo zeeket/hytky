@@ -14,14 +14,13 @@ const MyApp: AppType<{ session: Session | null }> = ({
   return (
     <SessionProvider session={session}>
       <Head>
-        <link rel="icon" href="/favicon.ico" />
+        {/* Safari's 16pt tab icon on a 3x iPhone is separate from the Home Screen icon. */}
         <link
           rel="icon"
           type="image/png"
-          sizes="180x180"
-          href="/apple-touch-icon.png"
+          sizes="48x48"
+          href="/favicon-48x48.png"
         />
-        <link rel="icon" type="image/svg+xml" href="/icon.svg" />
         <link
           rel="apple-touch-icon"
           sizes="180x180"
