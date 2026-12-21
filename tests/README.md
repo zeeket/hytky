@@ -74,6 +74,10 @@ Safari type `hytky.org` in another new tab for a direct visit.
 PLAYWRIGHT_BASE_URL=https://hytky.org node --use-system-ca tests/scripts/safari-icon.ts
 ```
 
+The `IconQA` target runs the UI tests. `IconQACheck` compiles the same Swift
+source as a static library so CodeQL can analyze it without launching Safari.
+Its Swift autobuilder skips test bundles.
+
 ## Test Configuration
 
 Tests run **in parallel** for speed, with proper data isolation:
