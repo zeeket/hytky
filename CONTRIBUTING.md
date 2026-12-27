@@ -25,6 +25,10 @@ Run `make fix` first, resolve any remaining diagnostics, then run `make check` a
 
 CI splits the static checks between the ESLint job (`make typecheck lint`) and the Prettier job (`make prettier`). Neither job rewrites source files.
 
+## Updating Telegram login dependencies
+
+Telegram sometimes returns compressed signing keys even when the client requests plain JSON. pnpm applies [a version-specific patch](patches/openid-client@5.7.1.patch) to the OpenID client used by NextAuth. When upgrading either dependency, check whether the new client handles compression itself. Run `make test-unit` to exercise the [callback tests](tests/unit/server/telegram-callback.test.ts) against the installed client. They use a local server and temporary signing keys.
+
 ## Writing JavaScript and TypeScript
 
 Start with a named arrow function and a type for the data it accepts.

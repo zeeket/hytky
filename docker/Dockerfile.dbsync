@@ -6,6 +6,7 @@ WORKDIR /app
 FROM base AS build
 RUN npm install -g pnpm@11
 COPY pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY patches/ ./patches/
 COPY docker/dbsync/package.json docker/dbsync/
 # Keep pnpm's relative links inside the directory copied into the runtime.
 RUN pnpm --filter dbsync install --frozen-lockfile --ignore-scripts \

@@ -1,0 +1,61 @@
+diff --git a/lib/helpers/request.js b/lib/helpers/request.js
+index 2f936e74187cb3e118a380dc0d926e24c08e8247..c6405cf1319cf1acf0e83c5b432bb4e7f37cfe1e 100644
+--- a/lib/helpers/request.js
++++ b/lib/helpers/request.js
+@@ -4,6 +4,8 @@ const http = require('http');
+ const https = require('https');
+ const { once } = require('events');
+ const { URL } = require('url');
++const { promisify } = require('util');
++const zlib = require('zlib');
+ 
+ const LRU = require('lru-cache');
+ 
+@@ -14,6 +16,17 @@ const pick = require('./pick');
+ const { deep: defaultsDeep } = require('./defaults');
+ const { HTTP_OPTIONS } = require('./consts');
+ 
++// Telegram can compress OIDC responses even with Accept-Encoding: identity.
++// Bound both the response and its decompressed size before parsing JSON.
++const maxJsonBytes = 1024 * 1024;
++const decoders = new Map([
++  ['gzip', zlib.gunzip],
++  ['x-gzip', zlib.gunzip],
++  ['deflate', zlib.inflate],
++  ['br', zlib.brotliDecompress],
++  ['zstd', zlib.zstdDecompress],
++]);
++
+ let DEFAULT_HTTP_OPTIONS;
+ const NQCHAR = /^[\x21\x23-\x5B\x5D-\x7E]+$/;
+ 
+@@ -141,17 +154,28 @@ module.exports = async function request(options, { accessToken, mTLS = false, DP
+     }
+ 
+     const parts = [];
++    let size = 0;
+ 
+     for await (const part of response) {
++      size += part.length;
++      if (responseType === 'json' && size > maxJsonBytes) {
++        throw new RPError('JSON response exceeds size limit');
++      }
+       parts.push(part);
+     }
+ 
+     if (parts.length) {
+       switch (responseType) {
+         case 'json': {
++          let value = Buffer.concat(parts);
++          const encoding = response.headers['content-encoding']?.trim().toLowerCase();
++          if (encoding && encoding !== 'identity') {
++            const decode = decoders.get(encoding);
++            if (!decode) throw new RPError('unsupported JSON content encoding');
++            value = await promisify(decode)(value, { maxOutputLength: maxJsonBytes });
++          }
+           Object.defineProperty(response, 'body', {
+             get() {
+-              let value = Buffer.concat(parts);
+               try {
+                 value = JSON.parse(value);
+               } catch (err) {

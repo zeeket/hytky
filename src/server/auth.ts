@@ -54,17 +54,10 @@ const TELEGRAM_ISSUER = 'https://oauth.telegram.org';
  * @see https://core.telegram.org/bots/telegram-login
  */
 type TelegramIdTokenClaims = {
-  /**
-   * The OIDC subject identifier — *not* the Telegram user ID. Telegram issues
-   * a pairwise `sub`, unique to this OAuth client (19 digits, where real
-   * Telegram user IDs are ~10). Unused; see `telegramUserId` below.
-   */
+  /** The pairwise OIDC subject is unique to this OAuth client. */
   sub: string;
-  /**
-   * The bot-visible Telegram user ID. Present only because we request the
-   * `telegram:bot_access` scope — see `telegramUserId` below.
-   */
-  id?: string;
+  /** Telegram user ID for HYTKYbot and the forum. */
+  id?: string | number;
   name?: string;
   given_name?: string;
   family_name?: string;
@@ -76,24 +69,14 @@ type TelegramIdTokenClaims = {
  * The Telegram user ID, which HYTKYbot needs to check group membership and
  * which is the forum's `User.id` primary key.
  *
- * This is the `id` claim, *not* `sub`: `sub` is a pairwise identifier scoped
- * to this OAuth client, so HYTKYbot can never match it against a member of
- * the Telegram groups and every login would come back `nakki`. The `id` claim
- * carries the real, bot-visible ID, and Telegram only sends it because the
- * authorization request asks for the `telegram:bot_access` scope.
- *
- * Missing `id` therefore means the scope was refused or dropped. Throwing
- * fails the login loudly, rather than falling back to `sub` and keying a user
- * row — the primary key the whole forum references — to a value that does not
- * identify a Telegram account.
+ * The pairwise OIDC subject is scoped to this OAuth client. Never use it as
+ * a fallback if the Telegram ID is missing or has lost numeric precision.
  */
-const telegramUserId = (claims: TelegramIdTokenClaims): string => {
-  if (!claims.id) {
-    throw new Error(
-      'Telegram ID token has no `id` claim; the `telegram:bot_access` scope is required to identify the user to HYTKYbot'
-    );
-  }
-  return claims.id;
+const telegramUserId = ({ id }: TelegramIdTokenClaims): string => {
+  if (typeof id === 'string' && /^[1-9]\d*$/.test(id)) return id;
+  if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0)
+    return String(id);
+  throw new Error('Telegram ID token has no valid `id` claim');
 };
 
 /** Build a display name out of the OIDC name claims. */
@@ -115,14 +98,9 @@ const displayName = (claims: TelegramIdTokenClaims): string =>
  * JWKS along with its `iss`, `aud` and `exp` claims — this replaces the
  * bot-token-keyed HMAC validation the old login widget needed.
  *
- * No `wellKnown` here on purpose: `openid-client` v5 asks servers not to
- * compress responses (`Accept-Encoding: identity`) and never falls back to
- * decompressing them if a server ignores that. Telegram's discovery document
- * at `/.well-known/openid-configuration` does exactly that — always
- * gzip-encoded — which breaks `Issuer.discover()` with a JSON parse error.
- * The `authorization`/`token`/`jwks_endpoint` URLs below (copied from that
- * same discovery document) sidestep discovery entirely; those endpoints, by
- * contrast, do honor `Accept-Encoding: identity`.
+ * Explicit endpoints avoid an extra discovery request. Telegram can also
+ * gzip its JWKS despite `Accept-Encoding: identity`. Our pnpm patch for
+ * openid-client v5 decodes compressed JSON before the usual OIDC checks.
  */
 const telegramProvider: OAuthConfig<TelegramIdTokenClaims> = {
   id: 'telegram',
@@ -131,13 +109,13 @@ const telegramProvider: OAuthConfig<TelegramIdTokenClaims> = {
   issuer: TELEGRAM_ISSUER,
   jwks_endpoint: `${TELEGRAM_ISSUER}/.well-known/jwks.json`,
   token: `${TELEGRAM_ISSUER}/token`,
+  // Allow slow token and key responses without retrying a one-time code.
+  httpOptions: { timeout: 10_000 },
   clientId: env.TG_OAUTH_CLIENT_ID,
   clientSecret: env.TG_OAUTH_CLIENT_SECRET,
   authorization: {
     url: `${TELEGRAM_ISSUER}/auth`,
-    // `openid` is required, `profile` adds the name and avatar claims, and
-    // `telegram:bot_access` links the token to our bot — without it the `sub`
-    // is a pairwise identifier HYTKYbot cannot resolve to a group member.
+    // Request the Telegram profile and access for HYTKYbot.
     params: { scope: 'openid profile telegram:bot_access' },
   },
   checks: ['pkce', 'state'],

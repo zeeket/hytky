@@ -21,7 +21,7 @@ jest.mock('~/server/db', () => ({
 
 type TelegramClaims = {
   sub: string;
-  id?: string;
+  id?: string | number;
   name?: string;
   given_name?: string;
   family_name?: string;
@@ -29,13 +29,7 @@ type TelegramClaims = {
   picture?: string;
 };
 
-/**
- * Telegram sends two identifiers, and only one of them identifies the account:
- * `sub` is pairwise (scoped to this OAuth client), while `id` is the real
- * bot-visible Telegram user ID that arrives with the `telegram:bot_access`
- * scope. The two are always different, so tests pass a `sub` that would fail
- * every assertion if the provider ever read it instead of `id`.
- */
+/** Use a distinct pairwise subject so a mix-up with the Telegram ID fails the test. */
 const claimsFor = (
   telegramId: string,
   rest: Omit<TelegramClaims, 'sub' | 'id'> = {}
@@ -72,17 +66,13 @@ describe('Telegram OIDC provider', () => {
       expect(provider.issuer).toBe('https://oauth.telegram.org');
     });
 
-    // No `wellKnown`: Telegram's discovery document always gzips its
-    // response regardless of `Accept-Encoding`, which `openid-client` v5
-    // can't decompress, so `Issuer.discover()` fails with a JSON parse
-    // error. The endpoints below (copied from that same discovery document)
-    // sidestep discovery — those endpoints do honor `Accept-Encoding: identity`.
     it('should configure endpoints directly instead of via discovery', () => {
       expect(provider.wellKnown).toBeUndefined();
       expect(provider.jwks_endpoint).toBe(
         'https://oauth.telegram.org/.well-known/jwks.json'
       );
       expect(provider.token).toBe('https://oauth.telegram.org/token');
+      expect(provider.httpOptions?.timeout).toBe(10_000);
     });
 
     it('should read the profile from the ID token', () => {
@@ -97,9 +87,6 @@ describe('Telegram OIDC provider', () => {
       );
       expect(provider.authorization).toEqual({
         url: 'https://oauth.telegram.org/auth',
-        // `telegram:bot_access` is what makes Telegram send the `id` claim,
-        // the real user ID HYTKYbot checks group membership with. Without it
-        // the token only carries the pairwise `sub` and every login fails.
         params: { scope: 'openid profile telegram:bot_access' },
       });
     });
@@ -139,32 +126,41 @@ describe('Telegram OIDC provider', () => {
       expect(dbUser?.name).toBe('Testi Käyttäjä');
     });
 
-    it('should identify the user by the `id` claim, not the pairwise `sub`', async () => {
-      const fetchMock = mockRoleResponse('active');
-      const claims = claimsFor('365032236', { given_name: 'Emil' });
+    it.each(['365032236', 365032236])(
+      'uses Telegram ID %p as a string for the bot and database',
+      async (id) => {
+        const fetchMock = mockRoleResponse('active');
+        const claims = { ...claimsFor(String(id), { given_name: 'Emil' }), id };
 
-      const user = await getProfile(claims);
+        const user = await getProfile(claims);
 
-      // `sub` is scoped to this OAuth client, so HYTKYbot cannot match it
-      // against a Telegram group member — the role lookup and the `User` row
-      // must both use `id`.
-      expect(user.id).toBe('365032236');
-      expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
-        JSON.stringify({ user: '365032236' })
-      );
-      expect(
-        await jestPrisma.client.user.findUnique({ where: { id: claims.sub } })
-      ).toBeNull();
-    });
+        // `sub` is scoped to this OAuth client, so HYTKYbot cannot match it
+        // against a Telegram group member — the role lookup and the `User` row
+        // must both use `id`.
+        expect(user.id).toBe('365032236');
+        expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
+          JSON.stringify({ user: '365032236' })
+        );
+        expect(
+          await jestPrisma.client.user.findUnique({ where: { id: claims.sub } })
+        ).toBeNull();
+      }
+    );
 
-    it('should reject a token without the `id` claim', async () => {
+    it.each([
+      undefined,
+      '',
+      'not-a-user',
+      0,
+      -1,
+      1.5,
+      Number.MAX_SAFE_INTEGER + 1,
+    ])('rejects invalid ID %p before looking up membership', async (id) => {
       mockRoleResponse('active');
 
-      // Telegram only sends `id` for the `telegram:bot_access` scope. Without
-      // it the login has to fail rather than key a user row to `sub`.
-      await expect(getProfile({ sub: '5516456497672460715' })).rejects.toThrow(
-        'telegram:bot_access'
-      );
+      await expect(
+        getProfile({ sub: '5516456497672460715', id })
+      ).rejects.toThrow('no valid `id` claim');
       expect(global.fetch).not.toHaveBeenCalled();
       expect(
         await jestPrisma.client.user.findUnique({

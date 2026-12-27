@@ -19,6 +19,7 @@ COPY prisma.config.ts ./
 COPY ../package.json ./
 COPY ../pnpm-lock.yaml ./
 COPY pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY patches/ ./patches/
 RUN pnpm install --frozen-lockfile
 
 EXPOSE 80

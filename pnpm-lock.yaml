@@ -21,6 +21,9 @@ overrides:
 
 pnpmfileChecksum: sha256-JZkxByymUEkoRt5pdtHrcEzMud1pywGuk10EuKfRYKg=
 
+patchedDependencies:
+  openid-client@5.7.1: af72a75c8aa71fb2e1d98895725fb3d2ab007e8a34013030b7998dc8b1a3cf9a
+
 importers:
 
   .:
@@ -9745,7 +9748,7 @@ snapshots:
       jose: 4.15.9
       next: 16.5.1(@babel/core@7.29.19(supports-color@8.1.1))(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       oauth: 0.9.15
-      openid-client: 5.7.1
+      openid-client: 5.7.1(patch_hash=af72a75c8aa71fb2e1d98895725fb3d2ab007e8a34013030b7998dc8b1a3cf9a)
       preact: 10.29.8(preact-render-to-string@5.2.6)
       preact-render-to-string: 5.2.6(preact@10.29.8)
       react: 19.3.1
@@ -9868,7 +9871,7 @@ snapshots:
     dependencies:
       mimic-fn: 2.1.0
 
-  openid-client@5.7.1:
+  openid-client@5.7.1(patch_hash=af72a75c8aa71fb2e1d98895725fb3d2ab007e8a34013030b7998dc8b1a3cf9a):
     dependencies:
       jose: 4.15.9
       lru-cache: 6.0.0

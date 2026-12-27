@@ -50,7 +50,9 @@ export default {
   moduleNameMapper: {
     '^~/(.*)$': '<rootDir>/src/$1',
     '^next-auth$': '<rootDir>/tests/unit/__mocks__/next-auth.ts',
-    '^next-auth/(.*)$': '<rootDir>/tests/unit/__mocks__/next-auth.ts',
+    // Keep next-auth/next real for the Telegram callback integration test.
+    '^next-auth/(react|jwt|providers/.*)$':
+      '<rootDir>/tests/unit/__mocks__/next-auth.ts',
   },
 
   // Coverage configuration
