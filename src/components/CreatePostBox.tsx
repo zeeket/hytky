@@ -1,23 +1,45 @@
 import type { NextRouter } from 'next/router';
-import { useState } from 'react';
+import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 
 import { api } from '~/utils/api';
+
+export type CreatePostBoxHandle = {
+  insertQuote: (quoteText: string) => void;
+};
 
 export type CreatePostBoxProps = {
   threadId: number;
   router: NextRouter;
+  ref?: Ref<CreatePostBoxHandle>;
 };
 
-const CreatePostBox = (props: CreatePostBoxProps) => {
+const CreatePostBox = ({ threadId, router, ref }: CreatePostBoxProps) => {
   const [postContent, setPostContent] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const apiContext = api.useContext();
+
+  useImperativeHandle(ref, () => ({
+    insertQuote: (quoteText: string) => {
+      setPostContent((prev) => {
+        if (prev.length === 0) {
+          return quoteText;
+        }
+        const separator = prev.endsWith('\n\n')
+          ? ''
+          : prev.endsWith('\n')
+            ? '\n'
+            : '\n\n';
+        return `${prev}${separator}${quoteText}`;
+      });
+      textareaRef.current?.focus();
+    },
+  }));
+
   const mutation = api.post.createPost.useMutation({
     onSuccess: () => {
       console.log('post created successfully!');
       setPostContent('');
-      props.router
-        .replace(props.router.asPath)
-        .catch((err) => console.log(err));
+      router.replace(router.asPath).catch((err) => console.log(err));
       apiContext.post.invalidate().catch((err) => console.log(err));
       apiContext.thread.invalidate().catch((err) => console.log(err));
     },
@@ -31,13 +53,14 @@ const CreatePostBox = (props: CreatePostBoxProps) => {
     if (postContent.trim().length === 0) {
       return;
     }
-    mutation.mutate({ content: postContent, threadId: props.threadId });
+    mutation.mutate({ content: postContent, threadId });
   };
 
   return (
     <div className="pt-8">
       <form onSubmit={handleFormSubmit}>
         <textarea
+          ref={textareaRef}
           className="h-32 w-full bg-gray-800 text-white"
           value={postContent}
           onChange={(e) => {

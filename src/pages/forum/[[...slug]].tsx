@@ -9,12 +9,16 @@ import type { NextPage } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import superjson from 'superjson';
 
 import { AccountDropdown } from '~/components/AccountDropdown';
-import { CreatePostBox } from '~/components/CreatePostBox';
+import {
+  CreatePostBox,
+  type CreatePostBoxHandle,
+} from '~/components/CreatePostBox';
 import { ForumPathBar } from '~/components/ForumPathBar';
+import { ForumPostContent } from '~/components/ForumPostContent';
 import { ForumRow } from '~/components/ForumRow';
 import { SearchBox } from '~/components/SearchBox';
 import { ThreadMenu } from '~/components/ThreadMenu';
@@ -25,6 +29,7 @@ import type {
 } from '~/server/api/types';
 import { prisma } from '~/server/db';
 import { api } from '~/utils/api';
+import { formatPostQuote } from '~/utils/forumQuote';
 
 import { CreateCategoryModal } from '../../components/CreateCategoryModal';
 import { CreateThreadModal } from '../../components/CreateThreadModal';
@@ -47,6 +52,13 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
 
   const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
   const [showCreateThreadModal, setShowCreateThreadModal] = useState(false);
+  const createPostBoxRef = useRef<CreatePostBoxHandle>(null);
+
+  const handleQuotePost = (post: PostWithAuthor) => {
+    createPostBoxRef.current?.insertQuote(
+      formatPostQuote(post.author.name, post.content)
+    );
+  };
 
   // Derive state directly from props - no need for local state since URL is source of truth
   const currentCategoryId = props.initialCategoryId;
@@ -192,20 +204,30 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
                           key={post.id}
                           className="min-w-0 rounded border border-gray-600 p-4"
                         >
-                          <div className="mb-2 flex items-baseline gap-2">
-                            <span className="text-xs font-medium text-gray-400">
-                              {post.author.name}
-                            </span>
-                            <span className="text-xs text-gray-500">
-                              {format(
-                                new Date(post.createdAt),
-                                'd.M.yyyy HH:mm'
-                              )}
-                            </span>
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-xs font-medium text-gray-400">
+                                {post.author.name}
+                              </span>
+                              <span className="text-xs text-gray-500">
+                                {format(
+                                  new Date(post.createdAt),
+                                  'd.M.yyyy HH:mm'
+                                )}
+                              </span>
+                            </div>
+                            {!isInArchive && (
+                              <button
+                                type="button"
+                                className="cursor-pointer rounded px-2 py-0.5 text-xs text-gray-400 transition hover:bg-white/10 hover:text-white"
+                                aria-label={`Lainaa viestiä kirjoittajalta ${post.author.name ?? 'Tuntematon'}`}
+                                onClick={() => handleQuotePost(post)}
+                              >
+                                Lainaa
+                              </button>
+                            )}
                           </div>
-                          <p className="min-w-0 break-words whitespace-pre-wrap text-white">
-                            {post.content}
-                          </p>
+                          <ForumPostContent content={post.content} />
                         </li>
                       ))}
                     </ol>
@@ -225,7 +247,11 @@ const Forum: NextPage<ForumProps> = (props: ForumProps) => {
           )}
           {currentThreadId
             ? !isInArchive && (
-                <CreatePostBox threadId={currentThreadId} router={router} />
+                <CreatePostBox
+                  ref={createPostBoxRef}
+                  threadId={currentThreadId}
+                  router={router}
+                />
               )
             : !isInArchive && (
                 <div className="flex h-60 flex-col items-center justify-center gap-3">
